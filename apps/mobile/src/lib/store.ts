@@ -80,11 +80,17 @@ function defaultServer(): string {
   return host ? `http://${host}:8787` : "http://192.168.1.2:8787";
 }
 
+/** Private LAN hosts (laptop on the same Wi-Fi) may use plain HTTP; public hosts must use HTTPS. */
+export function isPrivateHost(url: string): boolean {
+  const h = (/^[a-z]+:\/\/([^/:]+)/i.exec(url)?.[1] || "").toLowerCase();
+  return h === "localhost" || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h.endsWith(".local");
+}
+
 const initial: State = {
   hydrated: false,
   lang: "hi",
   serverUrl: defaultServer(),
-  allowHttp: false,
+  allowHttp: isPrivateHost(defaultServer()),
   token: null,
   sessionId: null,
   partner: "A",
