@@ -1,6 +1,6 @@
 /** 📎 upload · input · 🎙 mic · send. Mic shows listening (timer, max 30 s), transcribing and sending, with cancel. */
 import React, { useCallback, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Keyboard, Pressable, TextInput, View } from "react-native";
 import { T as UI, tx } from "@saathi/shared";
 import { Btn, Txt } from "../ui";
 import { toast } from "../misc";
@@ -12,10 +12,11 @@ import { useLang, useStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { tap } from "@/lib/haptics";
 
-function Round({ label, onPress, children, bg, disabled }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean }) {
+function Round({ label, onPress, children, bg, disabled, testID }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean; testID?: string }) {
   const th = useTheme();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
@@ -53,6 +54,8 @@ export function Composer() {
   const voice = useVoice(notice);
 
   const submit = () => {
+    // Close the keyboard so the answer (and the tab bar) are fully visible.
+    Keyboard.dismiss();
     const q = text.trim();
     if (!q) return;
     setText("");
@@ -94,10 +97,11 @@ export function Composer() {
         </Txt>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10 }}>
-        <Round label={tx(C.uploadTitle, lang)} onPress={openUpload}>
+        <Round testID="composer-upload" label={tx(C.uploadTitle, lang)} onPress={openUpload}>
           <Txt size={18}>📎</Txt>
         </Round>
         <TextInput
+          testID="composer-input"
           value={text}
           onChangeText={setText}
           placeholder={live ? tx(C.msgCounsellor, lang) : tx(UI.ph, lang)}
@@ -112,7 +116,7 @@ export function Composer() {
           style={{ flex: 1, minHeight: 42, maxHeight: 120, borderWidth: 1, borderColor: th.line, borderRadius: 21, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 15, color: th.ink, backgroundColor: th.surface2, fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular" }}
         />
         {text.trim() ? (
-          <Round label="Send" onPress={submit} bg={th.blue} disabled={busy && !live}>
+          <Round testID="composer-send" label="Send" onPress={submit} bg={th.blue} disabled={busy && !live}>
             <Txt w={700} size={17} color={th.onNavy}>
               ➤
             </Txt>

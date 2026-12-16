@@ -18,6 +18,7 @@ export function Header({ sub, settings = true }: { sub?: string; settings?: bool
   return (
     <View style={{ paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: th.line, backgroundColor: th.surface }}>
       <Pressable
+        testID="orb"
         accessibilityLabel="MSME Saathi"
         accessibilityHint="Long press for presenter tools"
         delayLongPress={600}
