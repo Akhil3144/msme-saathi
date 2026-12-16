@@ -1,0 +1,22 @@
+{
+ "version": "v1.3",
+ "description": "Credit-readiness document checklist and Mudra tier pointer. Information only: no scoring, no loan decisions.",
+ "kb": ["docs", "mudra", "cgtmse"],
+ "documents": [
+  { "key": "kyc", "when": {}, "selfDeclared": true },
+  { "key": "udyam", "when": {}, "readyWhen": { "udyam": "yes" } },
+  { "key": "bank", "when": {} },
+  { "key": "itr", "when": {} },
+  { "key": "cashflow", "when": {}, "template": true },
+  { "key": "gstc", "when": { "turn": "gt40" } }
+ ],
+ "defaultGoal": 500000,
+ "mudraTiers": [
+  { "id": "shishu", "max": 50000, "label": { "en": "Shishu (up to ₹50,000)", "hi": "शिशु (₹50,000 तक)" } },
+  { "id": "kishore", "max": 500000, "label": { "en": "Kishore (₹50,000 to ₹5 lakh)", "hi": "किशोर (₹50,000 से ₹5 लाख)" } },
+  { "id": "tarun", "max": 1000000, "label": { "en": "Tarun (₹5 lakh to ₹10 lakh)", "hi": "तरुण (₹5 लाख से ₹10 लाख)" } },
+  { "id": "tarun_plus", "max": 2000000, "label": { "en": "Tarun Plus (₹10 lakh to ₹20 lakh, after repaying a Tarun loan)", "hi": "तरुण प्लस (₹10 लाख से ₹20 लाख, तरुण लोन चुकाने के बाद)" } }
+ ],
+ "aboveMudra": { "en": "Above the Mudra range: ask your lender about CGTMSE-backed loans", "hi": "मुद्रा सीमा से ऊपर: अपने बैंक से सीजीटीएमएसई-समर्थित लोन के बारे में पूछें" },
+ "cgtmse": { "kb": "cgtmse", "text": { "en": "guarantee to the lender for collateral-free loans", "hi": "बिना गिरवी लोन के लिए बैंक को गारंटी" } }
+}

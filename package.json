@@ -1,0 +1,47 @@
+{
+  "name": "msme-saathi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MSME Saathi: AI companion for Indian micro and small enterprises (AIONOS · SIDBI SICF Stage 2 live demo)",
+  "scripts": {
+    "dev": "npm run predev:setup && next dev -p 3000",
+    "predev:setup": "prisma db push --skip-generate && tsx scripts/seed.ts",
+    "build": "prisma generate && next build",
+    "start": "npm run predev:setup && next start -p 3000",
+    "seed": "tsx scripts/seed.ts",
+    "reset-demo": "tsx scripts/reset-demo.ts",
+    "eval": "tsx scripts/eval.ts",
+    "samples": "tsx scripts/make-samples.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "next lint",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "@prisma/client": "^6.19.3",
+    "@react-pdf/renderer": "^4.3.0",
+    "next": "^14.2.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tesseract.js": "^7.0.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.35",
+    "postcss": "^8.5.35",
+    "prisma": "^6.19.3",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

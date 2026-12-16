@@ -1,0 +1,268 @@
+{
+ "strings": {
+  "welcome": {
+   "en": "Welcome to MSME Saathi",
+   "hi": "MSME साथी में आपका स्वागत है"
+  },
+  "choose": {
+   "en": "Choose your language",
+   "hi": "अपनी भाषा चुनें"
+  },
+  "consent": {
+   "en": "Your consent",
+   "hi": "आपकी सहमति"
+  },
+  "collect": {
+   "en": "What we collect",
+   "hi": "हम क्या लेते हैं"
+  },
+  "collectX": {
+   "en": "Business stage, sector, district, Udyam status, goal",
+   "hi": "व्यवसाय का चरण, क्षेत्र, ज़िला, उद्यम स्थिति, लक्ष्य"
+  },
+  "why": {
+   "en": "Why",
+   "hi": "क्यों"
+  },
+  "whyX": {
+   "en": "Only to suggest the right checklists and next steps. Nothing sensitive is collected by default.",
+   "hi": "सिर्फ़ सही चेकलिस्ट और अगले कदम सुझाने के लिए। संवेदनशील जानकारी अपने-आप नहीं ली जाती।"
+  },
+  "withdraw": {
+   "en": "You can withdraw consent any time · data stays in India",
+   "hi": "आप कभी भी सहमति वापस ले सकते हैं · डेटा भारत में रहता है"
+  },
+  "agree": {
+   "en": "I agree",
+   "hi": "मैं सहमत हूँ"
+  },
+  "cont": {
+   "en": "Continue",
+   "hi": "आगे बढ़ें"
+  },
+  "profile": {
+   "en": "Your business profile",
+   "hi": "आपकी व्यवसाय प्रोफ़ाइल"
+  },
+  "save": {
+   "en": "Save profile",
+   "hi": "प्रोफ़ाइल सहेजें"
+  },
+  "f_stage": {
+   "en": "Business stage",
+   "hi": "व्यवसाय का चरण"
+  },
+  "f_sector": {
+   "en": "Sector",
+   "hi": "क्षेत्र"
+  },
+  "f_district": {
+   "en": "District",
+   "hi": "ज़िला"
+  },
+  "f_udyam": {
+   "en": "Udyam registration",
+   "hi": "उद्यम पंजीकरण"
+  },
+  "f_turn": {
+   "en": "Annual turnover",
+   "hi": "सालाना कारोबार"
+  },
+  "f_goal": {
+   "en": "Current goal",
+   "hi": "मौजूदा लक्ष्य"
+  },
+  "f_fin": {
+   "en": "Finance details (optional)",
+   "hi": "वित्तीय विवरण (वैकल्पिक)"
+  },
+  "skipped": {
+   "en": "Skipped",
+   "hi": "छोड़ा गया"
+  },
+  "hello": {
+   "en": "Namaste, {n}",
+   "hi": "नमस्ते, {n} जी"
+  },
+  "first": {
+   "en": "Recommended first",
+   "hi": "पहले यह"
+  },
+  "a_comp": {
+   "en": "Compliance Navigator",
+   "hi": "अनुपालन मार्गदर्शक"
+  },
+  "a_cred": {
+   "en": "Credit Readiness",
+   "hi": "ऋण तत्परता"
+  },
+  "a_mkt": {
+   "en": "Market Access",
+   "hi": "बाज़ार पहुँच"
+  },
+  "p_setup": {
+   "en": "Business Setup",
+   "hi": "व्यवसाय शुरुआत"
+  },
+  "p_ref": {
+   "en": "Talk to a counsellor",
+   "hi": "सलाहकार से बात"
+  },
+  "agent": {
+   "en": "AI agent",
+   "hi": "AI एजेंट"
+  },
+  "pack": {
+   "en": "Guided pack",
+   "hi": "गाइडेड पैक"
+  },
+  "ph": {
+   "en": "Type, or tap the mic…",
+   "hi": "लिखें या माइक दबाएँ…"
+  },
+  "home": {
+   "en": "Home",
+   "hi": "होम"
+  },
+  "chat": {
+   "en": "Chat",
+   "hi": "बातचीत"
+  },
+  "plan": {
+   "en": "My plan",
+   "hi": "मेरी योजना"
+  },
+  "myplan": {
+   "en": "My action plan",
+   "hi": "मेरी कार्य योजना"
+  }
+ },
+ "options": {
+  "stage": {
+   "existing": {
+    "en": "Existing micro enterprise",
+    "hi": "चालू सूक्ष्म उद्यम"
+   },
+   "aspiring": {
+    "en": "Aspiring entrepreneur",
+    "hi": "नया उद्यमी"
+   }
+  },
+  "sector": {
+   "handloom": {
+    "en": "Handloom textiles",
+    "hi": "हथकरघा / वस्त्र"
+   },
+   "food": {
+    "en": "Food processing",
+    "hi": "खाद्य प्रसंस्करण"
+   },
+   "retail": {
+    "en": "Retail / trading",
+    "hi": "खुदरा / व्यापार"
+   },
+   "services": {
+    "en": "Services",
+    "hi": "सेवाएँ"
+   },
+   "mfg": {
+    "en": "Other manufacturing",
+    "hi": "अन्य विनिर्माण"
+   }
+  },
+  "udyam": {
+   "yes": {
+    "en": "Yes, registered",
+    "hi": "हाँ, पंजीकृत"
+   },
+   "no": {
+    "en": "Not yet",
+    "hi": "अभी नहीं"
+   }
+  },
+  "turn": {
+   "none": {
+    "en": "Not started",
+    "hi": "अभी शुरू नहीं"
+   },
+   "lt20": {
+    "en": "Below ₹20 lakh",
+    "hi": "₹20 लाख से कम"
+   },
+   "near40": {
+    "en": "₹20–40 lakh, growing",
+    "hi": "₹20–40 लाख, बढ़ रहा है"
+   },
+   "gt40": {
+    "en": "Above ₹40 lakh",
+    "hi": "₹40 लाख से ज़्यादा"
+   }
+  },
+  "goal": {
+   "0": {
+    "en": "Start a business",
+    "hi": "व्यवसाय शुरू करना"
+   },
+   "200000": {
+    "en": "₹2 lakh working capital",
+    "hi": "₹2 लाख कार्यशील पूंजी"
+   },
+   "500000": {
+    "en": "₹5 lakh working capital",
+    "hi": "₹5 लाख कार्यशील पूंजी"
+   },
+   "1000000": {
+    "en": "₹10 lakh working capital",
+    "hi": "₹10 लाख कार्यशील पूंजी"
+   }
+  }
+ },
+ "documents": {
+  "kyc": {
+   "en": "KYC: Aadhaar, PAN",
+   "hi": "केवाईसी: आधार, पैन"
+  },
+  "udyam": {
+   "en": "Udyam certificate",
+   "hi": "उद्यम प्रमाणपत्र"
+  },
+  "bank": {
+   "en": "Bank statements (6 months)",
+   "hi": "बैंक स्टेटमेंट (6 महीने)"
+  },
+  "itr": {
+   "en": "Income tax returns (last 2 years)",
+   "hi": "आयकर रिटर्न (पिछले 2 साल)"
+  },
+  "cashflow": {
+   "en": "Simple cash-flow statement",
+   "hi": "सरल नकदी-प्रवाह विवरण"
+  },
+  "gstc": {
+   "en": "GST registration certificate",
+   "hi": "जीएसटी पंजीकरण प्रमाणपत्र"
+  }
+ },
+ "personas": {
+  "meena": {
+   "name": "Meena",
+   "lang": "hi",
+   "stage": "existing",
+   "sector": "handloom",
+   "district": "Varanasi, Uttar Pradesh",
+   "udyam": "yes",
+   "turn": "near40",
+   "goal": "500000"
+  },
+  "rohit": {
+   "name": "Rohit",
+   "lang": "en",
+   "stage": "aspiring",
+   "sector": "food",
+   "district": "Pune, Maharashtra",
+   "udyam": "no",
+   "turn": "none",
+   "goal": "0"
+  }
+ }
+}

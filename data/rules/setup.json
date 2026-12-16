@@ -1,0 +1,12 @@
+{
+ "version": "v1.3",
+ "description": "Business Setup guided pack for aspiring entrepreneurs. A reviewed sequence, not an autonomous agent.",
+ "steps": [
+  { "kb": "structure", "when": {}, "title": { "en": "Choose a business structure", "hi": "व्यवसाय का ढाँचा चुनें" } },
+  { "kb": "udyam", "when": {}, "title": { "en": "Udyam registration (free, Aadhaar-based)", "hi": "उद्यम पंजीकरण (निःशुल्क, आधार-आधारित)" } },
+  { "kb": "fssai", "when": { "sector": "food" }, "title": { "en": "FSSAI registration or licence", "hi": "एफएसएसएआई पंजीकरण या लाइसेंस" } },
+  { "kb": null, "when": {}, "title": { "en": "Open a current account to separate business and personal money", "hi": "व्यवसाय और निजी पैसे अलग रखने के लिए चालू खाता खोलें" } },
+  { "kb": "local", "when": {}, "title": { "en": "Connect with your MSME-DFO and District Industries Centre", "hi": "अपने एमएसएमई-डीएफओ और ज़िला उद्योग केंद्र से जुड़ें" } },
+  { "kb": "pmegp", "when": {}, "title": { "en": "Check PMEGP support for a new unit", "hi": "नई इकाई के लिए पीएमईजीपी सहायता देखें" } }
+ ]
+}

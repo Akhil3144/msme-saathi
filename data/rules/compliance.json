@@ -1,0 +1,29 @@
+{
+ "version": "v1.3",
+ "description": "Picks and orders Compliance Navigator items from the consented profile. Lower priority number = shown first. 'when' keys must all match; an array means any of these values.",
+ "sectorGroups": { "goods": ["handloom", "food", "mfg", "retail"], "services": ["services"] },
+ "routeAspiringTo": "business_setup",
+ "items": [
+  { "id": "udyam_register", "kb": "udyam", "priority": 0, "when": { "udyam": "no" },
+    "title": { "en": "Register on Udyam (free)", "hi": "उद्यम पर पंजीकरण करें (निःशुल्क)" },
+    "why": { "en": "Needed for most MSME schemes and the 45-day payment right.", "hi": "ज़्यादातर योजनाओं और 45 दिन के भुगतान अधिकार के लिए ज़रूरी।" } },
+  { "id": "gst_now", "kb": "gst", "priority": 1, "when": { "turn": "gt40" },
+    "title": { "en": "GST registration is required now", "hi": "जीएसटी पंजीकरण अभी ज़रूरी है" },
+    "why": { "en": "Your turnover is above the threshold. Register if you have not already.", "hi": "आपका कारोबार सीमा से ऊपर है। अगर पंजीकरण नहीं किया है तो अभी करें।" } },
+  { "id": "gst_goods", "kb": "gst", "priority": 1, "when": { "turn": "near40", "sectorGroup": "goods" },
+    "title": { "en": "GST registration: needed once turnover crosses ₹40 lakh for goods", "hi": "जीएसटी पंजीकरण: माल के लिए ₹40 लाख टर्नओवर पार होते ही ज़रूरी" },
+    "why": { "en": "Your turnover is close to the threshold. Track it monthly.", "hi": "आपका कारोबार सीमा के पास है। हर महीने इसका हिसाब रखें।" } },
+  { "id": "gst_services", "kb": "gst", "priority": 1, "when": { "turn": "near40", "sectorGroup": "services" },
+    "title": { "en": "GST registration: needed once turnover crosses ₹20 lakh for services", "hi": "जीएसटी पंजीकरण: सेवाओं के लिए ₹20 लाख पार होते ही ज़रूरी" },
+    "why": { "en": "Your turnover is close to the threshold. Track it monthly.", "hi": "आपका कारोबार सीमा के पास है। हर महीने इसका हिसाब रखें।" } },
+  { "id": "udyam_update", "kb": "udyam", "priority": 2, "when": { "udyam": "yes" },
+    "title": { "en": "Keep Udyam details up to date", "hi": "उद्यम पंजीकरण विवरण अद्यतन रखें" },
+    "why": { "en": "Turnover and investment set your classification.", "hi": "कारोबार और निवेश से आपकी श्रेणी तय होती है।" } },
+  { "id": "itr", "kb": "itr", "priority": 3, "when": {},
+    "title": { "en": "File income tax return on time", "hi": "आयकर रिटर्न समय पर दाखिल करें" },
+    "why": { "en": "Lenders usually ask for the last 2 years.", "hi": "बैंक आमतौर पर पिछले 2 साल के रिटर्न माँगते हैं।" } },
+  { "id": "pay45", "kb": "pay45", "priority": 4, "when": {},
+    "title": { "en": "Know your 45-day payment right", "hi": "45 दिन में भुगतान का अपना अधिकार जानें" },
+    "why": { "en": "Registered micro and small suppliers must be paid within 45 days.", "hi": "पंजीकृत सूक्ष्म और लघु आपूर्तिकर्ताओं को 45 दिन में भुगतान मिलना चाहिए।" } }
+ ]
+}

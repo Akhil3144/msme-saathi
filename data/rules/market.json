@@ -1,0 +1,12 @@
+{
+ "version": "v1.3",
+ "description": "Validated market channels. 'match' names what makes a channel a ✓ match for this MSME. No live brokerage in the pilot.",
+ "channels": [
+  { "kb": "gem", "when": {}, "match": { "doc": "kyc" },
+    "eligibility": { "en": "PAN, Aadhaar-linked mobile, bank account", "hi": "पैन, आधार से जुड़ा मोबाइल, बैंक खाता" } },
+  { "kb": "ondc", "when": {}, "match": { "doc": "kyc" },
+    "eligibility": { "en": "Product catalogue, bank account, GST if applicable", "hi": "उत्पाद सूची, बैंक खाता, लागू हो तो जीएसटी" } },
+  { "kb": "handloom", "when": { "sector": "handloom" }, "match": { "profile": { "udyam": "yes" } },
+    "eligibility": { "en": "For registered handloom units", "hi": "पंजीकृत हथकरघा इकाइयों के लिए" } }
+ ]
+}

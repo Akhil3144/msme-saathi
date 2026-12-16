@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.local
+data/*.db*
+data/uploads/
+data/tessdata/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+prisma/*.db*
