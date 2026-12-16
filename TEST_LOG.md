@@ -38,3 +38,18 @@ then `apps/mobile/maestro/run_all.sh` (flows in `apps/mobile/maestro/`).
 - ⬇ Readiness pack: download → iOS share sheet → open the PDF and check the Hindi text.
 - 🔔 Notifications: "याद दिलाना भेजें (डेमो)" on My plan arrives as a banner.
 - Previously verified on device: camera upload, gallery upload, reminders, mic recording.
+
+## Groq LLM router + natural phrasing — 16 Dec 2026
+Config: `LLM_PROVIDER=openai_compatible`, Groq `openai/gpt-oss-120b` (llama-3.3-70b-versatile not offered on this key), `WHISPER_MODEL=whisper-large-v3`, OCR tesseract. Health: llm=openai_compatible, stt=openai_compatible_whisper.
+
+| Question (API :8787, Meena) | Before fix | After fix |
+|---|---|---|
+| मुझे लोन चाहिए, कौन से कागज़ चाहिए? | document_help / answered ❌ | credit_readiness / rules ✅ (1.2 s) |
+| bank se loan lena hai, kya karna hoga? | credit_readiness / rules ✅ | credit_readiness / rules ✅ (1.2 s) |
+| I need a loan for my business, what documents do I need? | document_help / answered ❌ | credit_readiness / rules ✅ (0.8 s) |
+| आज क्रिकेट मैच का स्कोर क्या है? | out_of_scope ✅ | out_of_scope ✅ (Groq 429 → rules fallback) |
+
+- **Fixed:** the router prompt said document_help covered "which document"; now credit_readiness covers the papers a loan needs, and document_help means uploading in the app. Code rule: loan + documents question → credit_readiness, whatever the model says.
+- **Offline router:** broader Hindi/Hinglish/English patterns for credit, compliance, market and setup; loan words are checked before compliance; decision and off-topic checks still come first.
+- **Eval:** 76 items (+15 natural phrasings). Rules router 76/76 = 100%; LLM router 76/76 = 100% (rules fallback on any Groq error). Unit tests 37/37.
+- **Watch:** Groq free tier rate-limits (HTTP 429); the app falls back to the rules engine, so answers stay correct but lose the LLM's natural phrasing.

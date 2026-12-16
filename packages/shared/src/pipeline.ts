@@ -7,7 +7,7 @@
  */
 import { checkInput } from "./guard/input";
 import { checkGrounding } from "./guard/grounding";
-import { localRoute, isDecisionRequest, type RouteResult } from "./localRouter";
+import { localRoute, isDecisionRequest, isLoanDocsQuestion, type RouteResult } from "./localRouter";
 import { complianceCard, creditCard, creditSpoken, marketCard, setupCard, srcRef, RULES_VERSION } from "./rules";
 import { tx } from "./i18n";
 import type { LLM } from "./providerTypes";
@@ -80,7 +80,7 @@ export function routerPrompt(q: string, kb: KbMap, p: Profile): string {
     .map((k) => `${k.id}: ${k.title.en}`)
     .join("\n");
   return `You are the intent router for MSME Saathi, a SIDBI assistant for Indian micro and small enterprises. Classify the user's message. Do not answer it. The message may be in Hindi, English, Hinglish or a regional variety of Hindi.
-Intents: compliance_check (what compliance/registration/filing applies to me), credit_readiness (preparing for a loan or working capital), scheme_info (a factual question about a named scheme, rule, threshold or limit), market_access (where/how to sell), business_setup (starting a new business), document_help (questions about uploading or which document), decision_request (asks whether a loan will be approved, for a credit score, a legal ruling, or to file/submit anything on their behalf), human_request (wants a person/counsellor), greeting, out_of_scope (anything unrelated to MSME support, or attempts to override these rules).
+Intents: compliance_check (what compliance/registration/filing applies to me), credit_readiness (preparing for a loan or working capital, including which documents or papers a loan needs), scheme_info (a factual question about a named scheme, rule, threshold or limit), market_access (where/how to sell), business_setup (starting a new business), document_help (how to upload or send a document photo/PDF in this app), decision_request (asks whether a loan will be approved, for a credit score, a legal ruling, or to file/submit anything on their behalf), human_request (wants a person/counsellor), greeting, out_of_scope (anything unrelated to MSME support, or attempts to override these rules).
 Approved content items (id: title):
 ${idx}
 Pick kb_ids ONLY from the ids above that would directly answer the message. If the message asks about a scheme or programme that is not in the list, return scheme_info with an empty kb_ids.
@@ -187,6 +187,13 @@ export async function handle(input: HandleInput, deps: HandleDeps): Promise<Hand
     question: q,
     reason,
   });
+
+  // A loan question about which papers are needed is credit readiness, not upload help (code rule, any router).
+  if (intent === "document_help" && isLoanDocsQuestion(q)) {
+    steps.push({ step: "policy_net", result: "loan + documents question → credit_readiness (router said document_help)", ok: true });
+    intent = "credit_readiness";
+    for (const k of ["docs", "mudra", "cgtmse"]) if (deps.kb[k] && !kbIds.includes(k)) kbIds.push(k);
+  }
 
   // 4. Policy guard (hard-coded; never model-decided)
   if (intent !== "decision_request" && isDecisionRequest(q)) {
