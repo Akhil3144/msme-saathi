@@ -22,11 +22,14 @@ import {
   type Lang,
   type SourceRef,
 } from "@saathi/shared";
+import { replyLang } from "@saathi/shared";
 
 export { CONFIDENCE_GATE };
 
 export interface ChatResult {
   message_id: string;
+  /** Language of the reply text and speech (hi | en). */
+  lang: Lang;
   intent: string;
   decision: string; // event vocabulary: answered | rules | out_of_scope | no_content | low_confidence | handoff
   decision_detail: string; // internal pipeline decision, e.g. decision_blocked
@@ -50,7 +53,8 @@ export interface ChatResult {
   };
 }
 
-export async function answer(sessionId: string, q: string, lang: Lang, channel: Channel): Promise<ChatResult> {
+export async function answer(sessionId: string, q: string, uiLang: Lang, channel: Channel): Promise<ChatResult> {
+  const lang = replyLang(q, uiLang, channel);
   const t0 = Date.now();
   const kb = kbFromJson();
   const s = await getSession(sessionId);
@@ -124,6 +128,7 @@ export async function answer(sessionId: string, q: string, lang: Lang, channel: 
 
   return {
     message_id: botMsg.id,
+    lang,
     intent: r.intent,
     decision,
     decision_detail: r.decision,

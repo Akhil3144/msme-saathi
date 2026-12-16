@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressablePro
 import { router } from "expo-router";
 import { tx, type Bi, type SourceRef } from "@saathi/shared";
 import { fontFor, R, useTheme, type Weight } from "@/lib/theme";
-import { useLang } from "@/lib/store";
+import { useLang, useStore } from "@/lib/store";
 import { tap } from "@/lib/haptics";
 
 type TxtProps = TextProps & { w?: Weight; size?: number; color?: string; children?: React.ReactNode; style?: StyleProp<TextStyle> };
@@ -25,6 +25,32 @@ export const Txt = memo(function Txt({ w = 400, size = 14, color, style, childre
 export function T({ b, ...p }: TxtProps & { b: Bi | string }) {
   const lang = useLang();
   return <Txt {...p}>{tx(b, lang)}</Txt>;
+}
+
+/** Small grey English line from the same Bi object, shown when the app is in Hindi (demo style). */
+export function EnSub({ b }: { b: unknown }) {
+  const th = useTheme();
+  const lang = useLang();
+  const on = useStore((x) => x.subEnglish);
+  if (lang !== "hi" || !on || !b || typeof b !== "object" || !("en" in (b as object))) return null;
+  const en = String((b as { en: string }).en || "").trim();
+  if (!en) return null;
+  return (
+    <Txt size={11.5} color={th.ink3} style={{ marginTop: 1 }}>
+      {en}
+    </Txt>
+  );
+}
+
+/** Bilingual text: main line in the app language; in Hindi, the English from the same Bi object below it. */
+export function BiTxt({ b, ...p }: TxtProps & { b: Bi }) {
+  const lang = useLang();
+  return (
+    <View>
+      <Txt {...p}>{tx(b, lang)}</Txt>
+      <EnSub b={b} />
+    </View>
+  );
 }
 
 type BtnProps = Omit<PressableProps, "style" | "children"> & {

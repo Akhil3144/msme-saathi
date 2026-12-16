@@ -10,6 +10,7 @@ import {
   derivePlan,
   handle,
   kbFromJson,
+  replyLang,
   srcRef,
   tx,
   type Card,
@@ -29,6 +30,7 @@ const L = () => get().lang;
 const t = (o: { en: string; hi: string }) => tx(o, L());
 
 interface ChatResponse {
+  lang?: Lang;
   intent: string;
   decision: string;
   decision_detail: string;
@@ -69,8 +71,8 @@ export async function rate(msgId: string, journey: string, value: number) {
 export async function send(q: string, channel: "text" | "voice" = "text") {
   q = q.trim();
   if (!q) return;
-  // A Devanagari question gets a Hindi answer even if the app is in English (and vice versa for clear English).
-  if (/[\u0900-\u097F]/.test(q) && get().lang !== "hi") set({ lang: "hi" });
+  // Reply language (shared rule): a Devanagari question switches the app to Hindi so cards and speech match.
+  if (replyLang(q, get().lang, channel) !== get().lang) set({ lang: replyLang(q, get().lang, channel) });
   const s = get();
   set({ lastVoice: channel === "voice" });
 
@@ -92,12 +94,14 @@ export async function send(q: string, channel: "text" | "voice" = "text") {
   const typingId = addMsg({ role: "system", text: "__typing__" });
   set({ busy: true });
   let spoken = "";
+  let replyIn: Lang = replyLang(q, L(), channel);
   try {
     await flushQueue();
     await ensureSession();
     const r = await api<ChatResponse>("/v1/chat", { body: { q, lang: L(), channel }, timeout: 15_000 });
     removeMsg(typingId);
     spoken = r.spoken;
+    if (r.lang) replyIn = r.lang;
     addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, reveal: true });
     set((x) => ({ docs: { ...x.docs, ...r.docs }, flags: { ...x.flags, ...flagsFromCards(r.cards) }, ...(r.case_id ? { caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" } : {}) }));
     afterCards(r.cards);
@@ -107,7 +111,7 @@ export async function send(q: string, channel: "text" | "voice" = "text") {
   } finally {
     set({ busy: false });
   }
-  if (channel === "voice" && spoken) speak(spoken, L(), "last");
+  if (channel === "voice" && spoken) speak(spoken, replyIn, "last");
 }
 
 /** Offline / server failure: run the rules pipeline on the phone. */
@@ -116,7 +120,8 @@ function answerLocally(q: string, channel: "text" | "voice", _e: unknown): strin
   const profile = s.profile || { name: "", stage: "existing", sector: "retail", district: "", udyam: "no", turn: "lt20", goal: "500000" };
   // handle() is async but with llm=null it resolves synchronously enough; we still await via then.
   let spoken = "";
-  handle({ q, lang: s.lang, channel, profile, docs: s.docs }, { kb, llm: null }).then((r) => {
+  const lang = replyLang(q, s.lang, channel);
+  handle({ q, lang, channel, profile, docs: s.docs }, { kb, llm: null }).then((r) => {
     if (r.action === "create_case") {
       enqueue({ kind: "case", question: q, lang: s.lang });
       addMsg({ role: "bot", text: t(C.offlineHandoff), offline: true, spoken: t(C.offlineHandoff), reveal: true });
@@ -126,7 +131,7 @@ function answerLocally(q: string, channel: "text" | "voice", _e: unknown): strin
     addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, offline: true, reveal: true });
     set((x) => ({ flags: { ...x.flags, ...flagsFromCards(r.cards) } }));
     afterCards(r.cards);
-    if (channel === "voice") speak(r.spoken, s.lang, "last");
+    if (channel === "voice") speak(r.spoken, lang, "last");
   });
   return spoken;
 }

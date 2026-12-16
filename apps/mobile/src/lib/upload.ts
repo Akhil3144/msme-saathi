@@ -31,12 +31,15 @@ export async function pick(kind: "camera" | "gallery" | "pdf"): Promise<PickedFi
     const r = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*"], copyToCacheDirectory: true });
     if (r.canceled || !r.assets?.[0]) return null;
     const a = r.assets[0];
-    const type = a.mimeType || (a.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
-    if (type.startsWith("image/")) {
+    const isPdf = /pdf/i.test(a.mimeType || "") || /\.pdf$/i.test(a.name || "") || /\.pdf$/i.test(a.uri);
+    const type = isPdf ? "application/pdf" : a.mimeType || "image/jpeg";
+    if (!isPdf && type.startsWith("image/")) {
       const c = await compress(a.uri);
       return { uri: c.uri, name: "document.jpg", type: "image/jpeg", isImage: true, size: a.size };
     }
-    return { uri: a.uri, name: a.name, type, isImage: false, size: a.size };
+    // iOS: a plain ASCII name with a .pdf extension so the native uploader keeps application/pdf.
+    const safe = (a.name || "document").replace(/\.pdf$/i, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40) || "document";
+    return { uri: a.uri, name: `${safe}.pdf`, type: "application/pdf", isImage: false, size: a.size };
   }
   if (kind === "camera") {
     const p = await ImagePicker.requestCameraPermissionsAsync();

@@ -2,7 +2,8 @@
 import React, { memo, useState } from "react";
 import { TextInput, View } from "react-native";
 import { DOCS, docKeys, lakh, tx, type Card, type DocKey } from "@saathi/shared";
-import { Bar, Btn, Note, Pill, SourceChip, Txt, s } from "../ui";
+import { Bar, BiTxt, Btn, EnSub, Note, Pill, SourceChip, Txt, s } from "../ui";
+export { EnSub as Sub } from "../ui";
 import { toast } from "../misc";
 import { C } from "@/lib/copy";
 import { downloadPack, openCase, openCashflowForm, rate, submitCashflow, tagDocument } from "@/lib/chat";
@@ -32,21 +33,6 @@ const Status = ({ ok }: { ok: boolean }) => {
   );
 };
 
-/** Small English line under Hindi text (bilingual demo style). */
-export function Sub({ b }: { b: unknown }) {
-  const th = useTheme();
-  const lang = useLang();
-  const on = useStore((x) => x.subEnglish);
-  if (lang !== "hi" || !on || !b || typeof b !== "object" || !("en" in (b as object))) return null;
-  const en = String((b as { en: string }).en || "");
-  if (!en) return null;
-  return (
-    <Txt size={11.5} color={th.ink3} style={{ fontStyle: "italic" }}>
-      {en}
-    </Txt>
-  );
-}
-
 const Divider = () => {
   const th = useTheme();
   return <View style={{ height: 1, backgroundColor: th.line, opacity: 0.8 }} />;
@@ -57,22 +43,15 @@ function Compliance({ c }: { c: Extract<Card, { type: "compliance" }> }) {
   const lang = useLang();
   return (
     <View>
-      <Txt size={12.5} color={th.ink2} style={{ marginBottom: 4 }}>
-        {tx(c.intro, lang)}
-      </Txt>
+      <BiTxt b={c.intro} size={12.5} color={th.ink2} style={{ marginBottom: 4 }} />
       {c.items.map((it, i) => (
         <View key={i}>
           {i ? <Divider /> : null}
           <View style={s.item}>
             <Num n={i + 1} />
             <View style={{ flex: 1 }}>
-              <Txt w={600} size={14}>
-                {tx(it.title, lang)}
-              </Txt>
-              <Sub b={it.title} />
-              <Txt size={12.5} color={th.ink2}>
-                {tx(it.why, lang)}
-              </Txt>
+              <BiTxt b={it.title} w={600} size={14} />
+              <BiTxt b={it.why} size={12.5} color={th.ink2} />
               <SourceChip src={it.src} />
             </View>
           </View>
@@ -95,9 +74,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
   const [packing, setPacking] = useState(false);
   return (
     <View>
-      <Txt w={700} size={15}>
-        {tx(C.creditTitle, lang)}
-      </Txt>
+      <BiTxt b={C.creditTitle} w={700} size={15} />
       <Txt size={12.5} color={th.ink3}>
         {tx(C.forWc, lang).replace("{g}", lakh(c.goal, lang))}
       </Txt>
@@ -115,8 +92,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
             <View style={[s.item, { alignItems: "flex-start" }]}>
               <Status ok={ok} />
               <View style={{ flex: 1, gap: 6 }}>
-                <Txt size={14}>{tx(d.label, lang)}</Txt>
-                <Sub b={d.label} />
+                <BiTxt b={d.label} size={14} />
                 {!ok ? (
                   d.key === "cashflow" ? (
                     <Btn kind="ghost" small label={tx(C.useTemplate, lang)} onPress={openCashflowForm} style={{ alignSelf: "flex-start" }} />
@@ -139,9 +115,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
         );
       })}
       <View style={{ backgroundColor: th.surface2, borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1, borderColor: th.line }}>
-        <Txt size={12} color={th.ink3}>
-          {tx(C.schemesInfo, lang)}
-        </Txt>
+        <BiTxt b={C.schemesInfo} size={12} color={th.ink3} />
         <Txt size={13.5} style={{ marginTop: 4 }}>
           <Txt w={700} size={13.5}>
             {tx(C.mudra, lang)}
@@ -178,9 +152,7 @@ function Market({ c }: { c: Extract<Card, { type: "market" }> }) {
   const lang = useLang();
   return (
     <View>
-      <Txt w={700} size={15}>
-        {tx(C.marketTitle, lang)}
-      </Txt>
+      <BiTxt b={C.marketTitle} w={700} size={15} />
       {c.channels.map((ch, i) => (
         <View key={i} style={{ borderWidth: 1, borderColor: th.line, borderRadius: 12, padding: 10, marginTop: 8 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
@@ -189,7 +161,7 @@ function Market({ c }: { c: Extract<Card, { type: "market" }> }) {
             </Txt>
             <Pill text={tx(ch.match ? C.match : C.check, lang)} tone={ch.match ? "ok" : "warn"} />
           </View>
-          <Sub b={ch.title} />
+          <EnSub b={ch.title} />
           <Txt size={12.5} color={th.ink2}>
             {tx(C.eligibility, lang)}
             {tx(ch.eligibility, lang)}
@@ -220,10 +192,7 @@ function Setup({ c }: { c: Extract<Card, { type: "setup" }> }) {
           <View style={s.item}>
             <Num n={i + 1} />
             <View style={{ flex: 1 }}>
-              <Txt w={600} size={14}>
-                {tx(st.title, lang)}
-              </Txt>
-              <Sub b={st.title} />
+              <BiTxt b={st.title} w={600} size={14} />
               {st.src ? <SourceChip src={st.src} /> : null}
             </View>
           </View>
@@ -250,8 +219,7 @@ function Gate({ c, msg }: { c: Extract<Card, { type: "gate" }>; msg: Msg }) {
           </Txt>
         </View>
       ) : null}
-      <Txt size={14}>{tx(c.text, lang)}</Txt>
-      <Sub b={c.text} />
+      <BiTxt b={c.text} size={14} />
       <View style={[s.row, { marginTop: 10 }]}>
         <Btn
           small
@@ -314,7 +282,7 @@ function DocResult({ c }: { c: Extract<Card, { type: "doc_result" }> }) {
         {c.ok ? "✓ " : "⚠︎ "}
         {tx(c.text, lang)}
       </Txt>
-      <Sub b={c.text} />
+      <EnSub b={c.text} />
       {c.details.length ? (
         <Txt size={12.5} color={th.ink2}>
           {c.details.join(" · ")}
@@ -333,7 +301,7 @@ function DocPicker({ c, msg }: { c: Extract<Card, { type: "doc_picker" }>; msg: 
   const lang = useLang();
   return (
     <View>
-      <Txt size={14}>{tx(C.whichDoc, lang)}</Txt>
+      <BiTxt b={C.whichDoc} size={14} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         {(["kyc", "udyam", "bank", "itr", "gstc"] as DocKey[]).map((k) => (
           <Btn key={k} kind="chip" label={tx(DOCS[k], lang)} disabled={msg.resolved} onPress={() => tagDocument(msg.id, c.uploadId, k)} />
@@ -351,9 +319,7 @@ function Cashflow({ msg }: { msg: Msg }) {
   const input = { borderWidth: 1, borderColor: th.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: th.ink, fontSize: 15, marginTop: 8, backgroundColor: th.surface2 } as const;
   return (
     <View>
-      <Txt w={700} size={15}>
-        {tx(C.cashTitle, lang)}
-      </Txt>
+      <BiTxt b={C.cashTitle} w={700} size={15} />
       <TextInput editable={!msg.done} value={a} onChangeText={(v) => setA(v.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder={tx(C.sales, lang)} placeholderTextColor={th.ink3} style={input} accessibilityLabel={tx(C.sales, lang)} />
       <TextInput editable={!msg.done} value={b} onChangeText={(v) => setB(v.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder={tx(C.expenses, lang)} placeholderTextColor={th.ink3} style={input} accessibilityLabel={tx(C.expenses, lang)} />
       {a && b ? (
@@ -429,7 +395,7 @@ export const CardView = memo(function CardView({ card, msg }: { card: Card; msg:
       return (
         <View>
           <PlainText text={tx(card.text, get().lang)} />
-          <Sub b={card.text} />
+          <EnSub b={card.text} />
         </View>
       );
     case "grounded":

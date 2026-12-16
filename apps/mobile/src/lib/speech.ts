@@ -23,7 +23,7 @@ export async function speak(text: string, lang: Lang, id = "any") {
   speakingId = id;
   emit();
   Speech.speak(clean(text), {
-    language: lang === "hi" ? "hi-IN" : "en-IN",
+    language: lang === "hi" || /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN",
     rate: lang === "hi" ? 0.95 : 1.0,
     onDone: () => {
       if (speakingId === id) speakingId = null;

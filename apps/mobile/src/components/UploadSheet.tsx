@@ -1,5 +1,6 @@
 /** 📎 sheet: camera · gallery · PDF. Opened from the composer, the credit checklist and the home tile. */
 import React, { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { router } from "expo-router";
 import { DOCS, tx } from "@saathi/shared";
 import { Btn, Txt } from "./ui";
@@ -31,6 +32,8 @@ export function UploadHost() {
   }, []);
   const choose = async (kind: "camera" | "gallery" | "pdf") => {
     setVisible(false);
+    // iOS cannot present a picker while the sheet is still animating away.
+    await new Promise((r) => setTimeout(r, Platform.OS === "ios" ? 450 : 50));
     const f = await pick(kind);
     if (!f) {
       set({ expectDoc: null });

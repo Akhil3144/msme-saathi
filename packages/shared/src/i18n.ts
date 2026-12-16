@@ -26,3 +26,10 @@ export function lakh(n: number, lang: Lang): string {
 export function inr(n: number): string {
   return "₹" + Math.round(n).toLocaleString("en-IN");
 }
+
+/** Reply language: a Devanagari question → Hindi; voice while the app is in Hindi → Hindi; otherwise the app language. */
+export function replyLang(q: string, uiLang: Lang, channel?: string): Lang {
+  if (/[\u0900-\u097F]/.test(q)) return "hi";
+  if (channel === "voice" && uiLang === "hi") return "hi";
+  return uiLang;
+}
