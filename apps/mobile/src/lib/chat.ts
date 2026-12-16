@@ -69,6 +69,8 @@ export async function rate(msgId: string, journey: string, value: number) {
 export async function send(q: string, channel: "text" | "voice" = "text") {
   q = q.trim();
   if (!q) return;
+  // A Devanagari question gets a Hindi answer even if the app is in English (and vice versa for clear English).
+  if (/[\u0900-\u097F]/.test(q) && get().lang !== "hi") set({ lang: "hi" });
   const s = get();
   set({ lastVoice: channel === "voice" });
 
@@ -295,7 +297,9 @@ export async function uploadDocument(f: PickedFile) {
       // Offline: tick from the user's explicit checklist choice so the journey continues; it syncs as a chat later.
       set((x) => ({ docs: { ...x.docs, [expect]: true } }));
       addMsg({ role: "bot", offline: true, cards: [{ type: "doc_result", ok: true, text: { en: `Marked on this phone: ${DOCS[expect].en}. It will be checked when you’re back online.`, hi: `इस फ़ोन पर दर्ज: ${DOCS[expect].hi}। नेटवर्क आने पर जाँचा जाएगा।` }, details: [] }] });
-    } else addMsg({ role: "bot", text: t(e instanceof ApiError && e.status === 415 ? { en: e.message, hi: "कृपया फ़ोटो (JPEG/PNG) या PDF भेजें।" } : C.uploadFailed) });
+    } else if (e instanceof ApiError && e.status === 415) addMsg({ role: "bot", text: t({ en: e.message, hi: "कृपया फ़ोटो (JPEG/PNG) या PDF भेजें।" }) });
+    else if (e instanceof ApiError && e.status === 413) addMsg({ role: "bot", text: t({ en: "File is larger than 10 MB. Please send a smaller PDF or a photo.", hi: "फ़ाइल 10 MB से बड़ी है। छोटी PDF या फ़ोटो भेजें।" }) });
+    else addMsg({ role: "bot", text: t(C.uploadFailed) + (e instanceof ApiError && e.status ? ` (${e.status} ${e.code})` : "") });
   }
 }
 

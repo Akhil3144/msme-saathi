@@ -68,6 +68,8 @@ export interface State {
   pendingPrompt: string | null;
   expectDoc: DocKey | null;
   lastVoice: boolean;
+  /** Show a small English line under Hindi answers. */
+  subEnglish: boolean;
 }
 
 function defaultServer(): string {
@@ -113,11 +115,12 @@ const initial: State = {
   pendingPrompt: null,
   expectDoc: null,
   lastVoice: false,
+  subEnglish: true,
 };
 
 let state: State = initial;
 const listeners = new Set<() => void>();
-const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "caseId", "caseStatus", "counsellor", "seenCaseMsgs", "queue", "rated", "persona"];
+const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "caseId", "caseStatus", "counsellor", "seenCaseMsgs", "queue", "rated", "persona", "subEnglish"];
 const KEY = "saathi:v1";
 const TOKEN_KEY = "saathi.token";
 let saveT: ReturnType<typeof setTimeout> | null = null;

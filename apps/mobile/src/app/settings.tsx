@@ -49,6 +49,7 @@ export default function Settings() {
   const consent = useStore((s) => s.consent);
   const serverUrl = useStore((s) => s.serverUrl);
   const allowHttp = useStore((s) => s.allowHttp);
+  const subEnglish = useStore((s) => s.subEnglish);
   const [url, setUrl] = useState(serverUrl);
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
 
@@ -102,6 +103,12 @@ export default function Settings() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Btn style={{ flex: 1 }} kind={lang === "hi" ? "blue" : "ghost"} label="हिन्दी" onPress={() => set({ lang: "hi" })} />
             <Btn style={{ flex: 1 }} kind={lang === "en" ? "blue" : "ghost"} label="English" onPress={() => set({ lang: "en" })} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Txt size={14} style={{ flex: 1 }}>
+              {lang === "hi" ? "हिन्दी के नीचे अंग्रेज़ी पंक्ति" : "English line under Hindi"}
+            </Txt>
+            <Switch value={subEnglish} onValueChange={(v) => set({ subEnglish: v })} trackColor={{ true: th.blue, false: th.line }} thumbColor="#fff" />
           </View>
         </Section>
 

@@ -154,22 +154,32 @@ class AzureTTS implements TTS {
 /* ---------------- OpenAI-compatible Whisper (/audio/transcriptions) ----------------
  * Covers a self-hosted Whisper in an Indian data centre (faster-whisper-server, vLLM, whisper.cpp server)
  * or Azure OpenAI Whisper in Central India.                                                                 */
+const WHISPER_PROMPT_HI = "नमस्ते। मैं अपने व्यवसाय के बारे में पूछना चाहती हूँ। मुद्रा लोन, जीएसटी, उद्यम पंजीकरण, कार्यशील पूंजी, सलाहकार।";
+const WHISPER_PROMPT_MIX = "Namaste. नमस्ते, मुझे लोन चाहिए। Mudra loan, GST, Udyam registration, working capital.";
+
 class WhisperSTT implements STT {
   provider = "openai_compatible_whisper";
   model = env("WHISPER_MODEL", "whisper-1");
-  async transcribe(audio: Bytes, mime: string, lang: Lang) {
+  async transcribe(audio: Bytes, mime: string, lang: Lang): Promise<string> {
     const fd = new FormData();
     const ext = /wav/.test(mime) ? "wav" : /webm/.test(mime) ? "webm" : /mpeg|mp3/.test(mime) ? "mp3" : "m4a";
     fd.append("file", new Blob([new Uint8Array(audio)], { type: mime || "audio/m4a" }), "speech." + ext);
     fd.append("model", this.model);
-    fd.append("language", lang);
+    // Forcing language=en makes Whisper translate Hindi speech into English, so only pin Hindi.
+    if (lang === "hi") fd.append("language", "hi");
+    // A Devanagari prompt keeps Hindi in Devanagari (not Urdu script or Latin) and primes scheme names.
+    fd.append("prompt", lang === "hi" ? WHISPER_PROMPT_HI : WHISPER_PROMPT_MIX);
+    fd.append("temperature", "0");
     fd.append("response_format", "json");
     const headers: Record<string, string> = {};
     if (env("WHISPER_API_KEY")) headers.authorization = "Bearer " + env("WHISPER_API_KEY");
     const r = await fetch(`${env("WHISPER_BASE_URL").replace(/\/$/, "")}/audio/transcriptions`, { method: "POST", headers, body: fd, signal: AbortSignal.timeout(TIMEOUT) });
     if (!r.ok) throw new Error("Whisper HTTP " + r.status);
     const j = (await r.json()) as { text?: string };
-    return String(j.text || "").trim();
+    const text = String(j.text || "").trim();
+    // Hindi sometimes comes back in Urdu script: retry once pinned to Hindi.
+    if (lang !== "hi" && /[\u0600-\u06FF]/.test(text)) return this.transcribe(audio, mime, "hi");
+    return text;
   }
 }
 

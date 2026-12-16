@@ -196,10 +196,13 @@ export default async function appRoutes(app: FastifyInstance) {
       const fields = f.fields as Record<string, { value?: string } | undefined>;
       const lang = langOf(fields.lang?.value);
       const preType = fields.type?.value && CHECKLIST_TYPES.includes(fields.type.value) ? fields.type.value : null;
-      const mime = f.mimetype || "application/octet-stream";
-      if (!/^image\/(jpeg|png|webp|heic|heif)$|^application\/pdf$/.test(mime)) return reply.code(415).send({ error: "unsupported_type", message: "Please send a photo (JPEG/PNG) or a PDF." });
       const buf = await f.toBuffer();
       if (f.file.truncated) return reply.code(413).send({ error: "too_large", message: "File is larger than 10 MB." });
+      const mime = sniffMime(buf, f.mimetype, f.filename);
+      if (!mime) {
+        req.log.warn({ declared: f.mimetype, filename: f.filename, size: buf.length }, "unsupported upload type");
+        return reply.code(415).send({ error: "unsupported_type", message: "Please send a photo (JPEG/PNG) or a PDF." });
+      }
       const doc = await db.document.create({
         data: { sessionId: sid, typ: "pending", status: "pending", method: "pending", mime, sizeBytes: buf.length, expiresAt: new Date(Date.now() + (DEMO_MODE ? 24 : 24 * 30) * 3600_000) },
       });
@@ -369,4 +372,18 @@ export default async function appRoutes(app: FastifyInstance) {
       return { ok: true };
     },
   );
+}
+
+/** Trust the file's bytes over the declared type: phones send odd or missing mimetypes for PDFs and HEIC. */
+export function sniffMime(buf: Buffer, declared?: string, filename?: string): string | null {
+  const head = buf.subarray(0, 16);
+  if (head.subarray(0, 5).toString("latin1") === "%PDF-" || buf.subarray(0, 1024).toString("latin1").includes("%PDF-")) return "application/pdf";
+  if (head[0] === 0xff && head[1] === 0xd8) return "image/jpeg";
+  if (head[0] === 0x89 && head.subarray(1, 4).toString("latin1") === "PNG") return "image/png";
+  if (head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (head.subarray(4, 8).toString("latin1") === "ftyp" && /heic|heix|mif1|heif/.test(head.subarray(8, 12).toString("latin1"))) return "image/heic";
+  const d = (declared || "").toLowerCase();
+  if (/^image\/(jpeg|png|webp|heic|heif)$|^application\/pdf$/.test(d)) return d;
+  if (/\.pdf$/i.test(filename || "")) return "application/pdf";
+  return null;
 }

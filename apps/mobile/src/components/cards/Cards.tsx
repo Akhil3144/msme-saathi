@@ -32,6 +32,21 @@ const Status = ({ ok }: { ok: boolean }) => {
   );
 };
 
+/** Small English line under Hindi text (bilingual demo style). */
+export function Sub({ b }: { b: unknown }) {
+  const th = useTheme();
+  const lang = useLang();
+  const on = useStore((x) => x.subEnglish);
+  if (lang !== "hi" || !on || !b || typeof b !== "object" || !("en" in (b as object))) return null;
+  const en = String((b as { en: string }).en || "");
+  if (!en) return null;
+  return (
+    <Txt size={11.5} color={th.ink3} style={{ fontStyle: "italic" }}>
+      {en}
+    </Txt>
+  );
+}
+
 const Divider = () => {
   const th = useTheme();
   return <View style={{ height: 1, backgroundColor: th.line, opacity: 0.8 }} />;
@@ -54,6 +69,7 @@ function Compliance({ c }: { c: Extract<Card, { type: "compliance" }> }) {
               <Txt w={600} size={14}>
                 {tx(it.title, lang)}
               </Txt>
+              <Sub b={it.title} />
               <Txt size={12.5} color={th.ink2}>
                 {tx(it.why, lang)}
               </Txt>
@@ -100,6 +116,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
               <Status ok={ok} />
               <View style={{ flex: 1, gap: 6 }}>
                 <Txt size={14}>{tx(d.label, lang)}</Txt>
+                <Sub b={d.label} />
                 {!ok ? (
                   d.key === "cashflow" ? (
                     <Btn kind="ghost" small label={tx(C.useTemplate, lang)} onPress={openCashflowForm} style={{ alignSelf: "flex-start" }} />
@@ -172,6 +189,7 @@ function Market({ c }: { c: Extract<Card, { type: "market" }> }) {
             </Txt>
             <Pill text={tx(ch.match ? C.match : C.check, lang)} tone={ch.match ? "ok" : "warn"} />
           </View>
+          <Sub b={ch.title} />
           <Txt size={12.5} color={th.ink2}>
             {tx(C.eligibility, lang)}
             {tx(ch.eligibility, lang)}
@@ -205,6 +223,7 @@ function Setup({ c }: { c: Extract<Card, { type: "setup" }> }) {
               <Txt w={600} size={14}>
                 {tx(st.title, lang)}
               </Txt>
+              <Sub b={st.title} />
               {st.src ? <SourceChip src={st.src} /> : null}
             </View>
           </View>
@@ -232,6 +251,7 @@ function Gate({ c, msg }: { c: Extract<Card, { type: "gate" }>; msg: Msg }) {
         </View>
       ) : null}
       <Txt size={14}>{tx(c.text, lang)}</Txt>
+      <Sub b={c.text} />
       <View style={[s.row, { marginTop: 10 }]}>
         <Btn
           small
@@ -294,6 +314,7 @@ function DocResult({ c }: { c: Extract<Card, { type: "doc_result" }> }) {
         {c.ok ? "✓ " : "⚠︎ "}
         {tx(c.text, lang)}
       </Txt>
+      <Sub b={c.text} />
       {c.details.length ? (
         <Txt size={12.5} color={th.ink2}>
           {c.details.join(" · ")}
@@ -405,7 +426,12 @@ export const CardView = memo(function CardView({ card, msg }: { card: Card; msg:
     case "cashflow_form":
       return <Cashflow msg={msg} />;
     case "text":
-      return <PlainText text={tx(card.text, get().lang)} />;
+      return (
+        <View>
+          <PlainText text={tx(card.text, get().lang)} />
+          <Sub b={card.text} />
+        </View>
+      );
     case "grounded":
       return <PlainText text={card.text} />;
     default:

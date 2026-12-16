@@ -3,7 +3,10 @@ import React, { memo, useEffect, useRef, useState } from "react";
 import { Animated, Image, View } from "react-native";
 import { tx } from "@saathi/shared";
 import { Btn, Pill, SourceChip, Txt } from "../ui";
-import { CardView, Rating } from "../cards/Cards";
+import { CardView, Rating, Sub } from "../cards/Cards";
+import { kbFromJson } from "@saathi/shared";
+
+const KB = kbFromJson();
 import { C } from "@/lib/copy";
 import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
 import { updateMsg, useLang, type Msg } from "@/lib/store";
@@ -155,6 +158,7 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
           c.type === "grounded" ? (
             <View key={i}>
               <Reveal text={c.text} on={msg.reveal} id={msg.id} />
+              {c.verbatim && c.lang === "hi" ? <Sub b={{ en: c.sources.map((s) => KB[s.id]?.text.en).filter(Boolean).join(" "), hi: "" }} /> : null}
             </View>
           ) : (
             <View key={i} style={i ? { marginTop: 10 } : undefined}>
