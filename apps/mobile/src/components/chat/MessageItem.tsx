@@ -1,0 +1,181 @@
+/** One chat row. Memoised: a new message never re-renders older rows. */
+import React, { memo, useEffect, useRef, useState } from "react";
+import { Animated, Image, View } from "react-native";
+import { tx } from "@saathi/shared";
+import { Btn, Pill, SourceChip, Txt } from "../ui";
+import { CardView, Rating } from "../cards/Cards";
+import { C } from "@/lib/copy";
+import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
+import { updateMsg, useLang, type Msg } from "@/lib/store";
+import { R, useTheme } from "@/lib/theme";
+
+function Dots() {
+  const th = useTheme();
+  const a = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
+  useEffect(() => {
+    const loops = a.map((v, i) =>
+      Animated.loop(Animated.sequence([Animated.delay(i * 140), Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }), Animated.timing(v, { toValue: 0.3, duration: 300, useNativeDriver: true }), Animated.delay((2 - i) * 140)])),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [a]);
+  return (
+    <View style={{ flexDirection: "row", gap: 4, paddingVertical: 4 }}>
+      {a.map((v, i) => (
+        <Animated.View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: th.ink3, opacity: v }} />
+      ))}
+    </View>
+  );
+}
+
+/** Typing / reading / preparing indicator, shown within one frame of sending. */
+function Status({ kind }: { kind: string }) {
+  const th = useTheme();
+  const lang = useLang();
+  const label = kind === "__reading__" ? C.reading : kind === "__pack__" ? C.preparingPack : C.thinking;
+  return (
+    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, paddingHorizontal: 12, paddingVertical: 8 }} accessibilityLiveRegion="polite">
+      <Dots />
+      <Txt size={12.5} color={th.ink3}>
+        {tx(label, lang)}
+      </Txt>
+    </View>
+  );
+}
+
+/** Progressive text: reveals words quickly the first time an answer appears (feels like streaming, costs nothing). */
+function Reveal({ text, on, id }: { text: string; on?: boolean; id: string }) {
+  const words = text.split(/(\s+)/);
+  const [n, setN] = useState(on ? 0 : words.length);
+  useEffect(() => {
+    if (!on) return;
+    const step = Math.max(2, Math.ceil(words.length / 18));
+    const t = setInterval(() => {
+      setN((x) => {
+        if (x + step >= words.length) {
+          clearInterval(t);
+          updateMsg(id, { reveal: false });
+          return words.length;
+        }
+        return x + step;
+      });
+    }, 28);
+    return () => clearInterval(t);
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Txt size={14.5}>{n >= words.length ? text : words.slice(0, n).join("")}</Txt>;
+}
+
+function Listen({ msg }: { msg: Msg }) {
+  const th = useTheme();
+  const lang = useLang();
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => onSpeaking((id) => setPlaying(id === msg.id)), [msg.id]);
+  if (!msg.spoken) return null;
+  return (
+    <Btn
+      kind="chip"
+      small
+      accessibilityLabel={tx(playing ? C.stop : C.listen, lang)}
+      onPress={() => (playing ? stopSpeaking() : speak(msg.spoken!, lang, msg.id))}
+      style={{ alignSelf: "flex-start", marginTop: 8 }}
+    >
+      <Txt w={600} size={12.5} color={th.blue}>
+        {playing ? "■ " + tx(C.stop, lang) : "🔊 " + tx(C.listen, lang)}
+      </Txt>
+    </Btn>
+  );
+}
+
+export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
+  const th = useTheme();
+  const lang = useLang();
+
+  if (msg.role === "system") {
+    if (msg.text?.startsWith("__")) return <Status kind={msg.text} />;
+    return (
+      <View style={{ alignSelf: "center", backgroundColor: th.greenSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, maxWidth: "92%" }} accessibilityLiveRegion="polite">
+        <Txt size={12.5} color={th.green} w={600} style={{ textAlign: "center" }}>
+          {msg.text}
+        </Txt>
+      </View>
+    );
+  }
+
+  if (msg.role === "user") {
+    return (
+      <View style={{ alignSelf: "flex-end", maxWidth: "84%", alignItems: "flex-end", gap: 4 }}>
+        {msg.image ? <Image source={{ uri: msg.image }} style={{ width: 180, height: 220, borderRadius: 12, backgroundColor: th.line }} resizeMode="cover" accessibilityLabel="Uploaded photo" /> : null}
+        {msg.fileName ? (
+          <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, borderRadius: 12, padding: 10 }}>
+            <Txt size={13}>📄 {msg.fileName}</Txt>
+          </View>
+        ) : null}
+        {msg.progress != null ? (
+          <View style={{ width: 180, height: 5, borderRadius: 3, backgroundColor: th.line, overflow: "hidden" }} accessibilityLabel={`${tx(C.uploading, lang)} ${Math.round(msg.progress * 100)}%`}>
+            <View style={{ width: `${Math.round(msg.progress * 100)}%`, height: 5, backgroundColor: th.blue }} />
+          </View>
+        ) : null}
+        {msg.text && !(msg.image || msg.fileName) ? (
+          <View style={{ backgroundColor: th.navy, borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 13, paddingVertical: 9 }}>
+            <Txt size={14.5} color={th.onNavy}>
+              {msg.text}
+            </Txt>
+          </View>
+        ) : msg.text ? (
+          <Txt size={11.5} color={th.ink3}>
+            {msg.text}
+          </Txt>
+        ) : null}
+        {msg.channel === "voice" ? (
+          <Txt size={11} color={th.ink3}>
+            🎙 {tx(C.byVoice, lang)}
+          </Txt>
+        ) : null}
+      </View>
+    );
+  }
+
+  // bot / counsellor
+  const isC = msg.role === "counsellor";
+  const cards = msg.cards || [];
+  return (
+    <View style={{ alignSelf: "stretch", maxWidth: "100%" }}>
+      <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: isC ? th.green : th.line, borderRadius: R, borderTopLeftRadius: 4, padding: 12 }}>
+        {isC ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
+            <Pill text={tx(C.counsellor, lang)} tone="ok" />
+            <Txt w={600} size={13}>
+              {msg.counsellor}
+            </Txt>
+          </View>
+        ) : null}
+        {msg.rating ? <Rating msg={msg} /> : null}
+        {msg.text ? <Reveal text={msg.text} on={msg.reveal} id={msg.id} /> : null}
+        {cards.map((c, i) =>
+          c.type === "grounded" ? (
+            <View key={i}>
+              <Reveal text={c.text} on={msg.reveal} id={msg.id} />
+            </View>
+          ) : (
+            <View key={i} style={i ? { marginTop: 10 } : undefined}>
+              <CardView card={c} msg={msg} />
+            </View>
+          ),
+        )}
+        {msg.sources?.length && !cards.some((c) => c.type === "compliance" || c.type === "credit" || c.type === "market" || c.type === "setup") ? (
+          <View style={{ marginTop: 6 }}>
+            {msg.sources.map((s) => (
+              <SourceChip key={s.id} src={s} />
+            ))}
+          </View>
+        ) : null}
+        {msg.offline ? (
+          <Txt size={11} color={th.amber} style={{ marginTop: 6 }}>
+            ⚡ {tx(C.offlineAnswer, lang)}
+          </Txt>
+        ) : null}
+        {!msg.rating ? <Listen msg={msg} /> : null}
+      </View>
+    </View>
+  );
+});

@@ -1,0 +1,372 @@
+/**
+ * Chat actions. Online: the server pipeline (LLM router + guardrails). Offline or server down: the same rules router
+ * and cards run on the phone (packages/shared), so compliance / credit / market / setup still work.
+ */
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import { fetch as expoFetch } from "expo/fetch";
+import {
+  DOCS,
+  derivePlan,
+  handle,
+  kbFromJson,
+  srcRef,
+  tx,
+  type Card,
+  type DocKey,
+  type DocsState,
+  type JourneyFlags,
+  type Lang,
+} from "@saathi/shared";
+import { api, ApiError, baseUrl, enqueue, ensureSession, flushQueue, uploadMultipart } from "./api";
+import { C } from "./copy";
+import { speak } from "./speech";
+import { success } from "./haptics";
+import { addMsg, get, removeMsg, set, uid, updateMsg, type Msg } from "./store";
+
+const kb = kbFromJson();
+const L = () => get().lang;
+const t = (o: { en: string; hi: string }) => tx(o, L());
+
+interface ChatResponse {
+  intent: string;
+  decision: string;
+  decision_detail: string;
+  confidence: number;
+  cards: Card[];
+  sources: ReturnType<typeof srcRef>[];
+  spoken: string;
+  case_id: string | null;
+  docs: DocsState;
+  trace: { latency_ms: number; router: string };
+}
+
+function flagsFromCards(cards: Card[]): JourneyFlags {
+  const f: JourneyFlags = {};
+  for (const c of cards) {
+    if (c.type === "compliance") f.compliance = true;
+    if (c.type === "credit") f.credit = true;
+    if (c.type === "market") f.market = true;
+    if (c.type === "setup") f.setup = true;
+  }
+  return f;
+}
+
+/** Sampled satisfaction prompt (D16): once per journey per phone. */
+export function maybeAskRating(journey: string) {
+  const s = get();
+  if (s.rated[journey]) return;
+  set((x) => ({ rated: { ...x.rated, [journey]: true } }));
+  setTimeout(() => addMsg({ role: "bot", rating: { journey } }), 900);
+}
+
+export async function rate(msgId: string, journey: string, value: number) {
+  updateMsg(msgId, { rating: { journey, value } });
+  enqueue({ kind: "feedback", rating: value, journey, lang: L() });
+}
+
+/** Send a user message (typed, spoken or tapped). */
+export async function send(q: string, channel: "text" | "voice" = "text") {
+  q = q.trim();
+  if (!q) return;
+  const s = get();
+  set({ lastVoice: channel === "voice" });
+
+  // Live counsellor chat: the composer talks to the counsellor until the case closes.
+  if (s.caseId && s.caseStatus === "in_progress") {
+    const id = addMsg({ role: "user", text: q, channel });
+    try {
+      await ensureSession();
+      const m = await api<{ id: string }>(`/v1/cases/${s.caseId}/messages`, { body: { text: q } });
+      set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
+    } catch {
+      updateMsg(id, { text: q + "  ⚠︎" });
+    }
+    return;
+  }
+  if (s.busy) return;
+
+  addMsg({ role: "user", text: q, channel });
+  const typingId = addMsg({ role: "system", text: "__typing__" });
+  set({ busy: true });
+  let spoken = "";
+  try {
+    await flushQueue();
+    await ensureSession();
+    const r = await api<ChatResponse>("/v1/chat", { body: { q, lang: L(), channel }, timeout: 15_000 });
+    removeMsg(typingId);
+    spoken = r.spoken;
+    addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, reveal: true });
+    set((x) => ({ docs: { ...x.docs, ...r.docs }, flags: { ...x.flags, ...flagsFromCards(r.cards) }, ...(r.case_id ? { caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" } : {}) }));
+    afterCards(r.cards);
+  } catch (e) {
+    removeMsg(typingId);
+    spoken = answerLocally(q, channel, e);
+  } finally {
+    set({ busy: false });
+  }
+  if (channel === "voice" && spoken) speak(spoken, L(), "last");
+}
+
+/** Offline / server failure: run the rules pipeline on the phone. */
+function answerLocally(q: string, channel: "text" | "voice", _e: unknown): string {
+  const s = get();
+  const profile = s.profile || { name: "", stage: "existing", sector: "retail", district: "", udyam: "no", turn: "lt20", goal: "500000" };
+  // handle() is async but with llm=null it resolves synchronously enough; we still await via then.
+  let spoken = "";
+  handle({ q, lang: s.lang, channel, profile, docs: s.docs }, { kb, llm: null }).then((r) => {
+    if (r.action === "create_case") {
+      enqueue({ kind: "case", question: q, lang: s.lang });
+      addMsg({ role: "bot", text: t(C.offlineHandoff), offline: true, spoken: t(C.offlineHandoff), reveal: true });
+      return;
+    }
+    const sources = r.kbIds.filter((k) => kb[k]).map((k) => srcRef(kb, k));
+    addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, offline: true, reveal: true });
+    set((x) => ({ flags: { ...x.flags, ...flagsFromCards(r.cards) } }));
+    afterCards(r.cards);
+    if (channel === "voice") speak(r.spoken, s.lang, "last");
+  });
+  return spoken;
+}
+
+function afterCards(cards: Card[]) {
+  if (cards.some((c) => c.type === "setup")) maybeAskRating("setup");
+  if (cards.some((c) => c.type === "compliance")) maybeAskRating("compliance");
+}
+
+/** Create (or reuse) a counsellor case. Used by the gate card's "Yes, connect" and the referral tile. */
+export async function openCase(question: string, channel = "tap", fromQueue = false) {
+  try {
+    await ensureSession();
+    const r = await api<{ case_id: string; card: Card }>("/v1/cases", { body: { question, lang: L(), channel } });
+    addMsg({ role: "bot", cards: [r.card], spoken: `${t(C.referralCreated)}. ${t(C.caseId)} ${r.case_id}.` });
+    set((x) => ({ caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" }));
+    success();
+  } catch (e) {
+    if (fromQueue) throw e;
+    if (e instanceof ApiError && e.offline) {
+      enqueue({ kind: "case", question, lang: L() });
+      addMsg({ role: "bot", text: t(C.offlineHandoff), offline: true });
+    } else addMsg({ role: "bot", text: t(C.error) });
+  }
+}
+
+/* ---------------- live case: SSE with polling fallback ---------------- */
+type CaseSnap = { id: string; status: string; counsellor: string | null; owner: { name: string }; messages: { id: string; sender: string; text: string }[] };
+
+function applyCase(c: CaseSnap) {
+  const s = get();
+  if (c.id !== s.caseId) return;
+  const who = c.counsellor || c.owner?.name || t(C.counsellor);
+  if (c.status === "in_progress" && s.caseStatus !== "in_progress") {
+    addMsg({ role: "system", text: t(C.picked).replace("{n}", who) });
+    success();
+  }
+  if (c.status === "resolved" && s.caseStatus !== "resolved") {
+    addMsg({ role: "system", text: t(C.closed) });
+    maybeAskRating("counsellor");
+  }
+  for (const m of c.messages || []) applyCaseMsg({ ...m, counsellor: who });
+  set({ caseStatus: c.status, counsellor: who });
+}
+
+function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?: string | null }) {
+  const s = get();
+  if (s.seenCaseMsgs.includes(m.id)) return;
+  set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
+  if (m.sender !== "counsellor") return;
+  addMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text });
+  if (s.lastVoice) speak(m.text, s.lang, "counsellor");
+}
+
+let watching: { id: string; stop: () => void } | null = null;
+
+/** Subscribe to the current case until it closes. Safe to call repeatedly. */
+export function watchCase() {
+  const s = get();
+  if (!s.caseId || s.caseStatus === "resolved") {
+    watching?.stop();
+    watching = null;
+    return;
+  }
+  if (watching?.id === s.caseId) return;
+  watching?.stop();
+  const id = s.caseId;
+  let stopped = false;
+  let ctl: AbortController | null = null;
+  let pollT: ReturnType<typeof setTimeout> | null = null;
+
+  const poll = async () => {
+    if (stopped) return;
+    try {
+      applyCase(await api<CaseSnap>(`/v1/cases/${id}`, { timeout: 6000 }));
+    } catch {}
+    if (!stopped && get().caseStatus !== "resolved") pollT = setTimeout(poll, 4000);
+  };
+
+  const stream = async () => {
+    let failures = 0;
+    while (!stopped && get().caseStatus !== "resolved") {
+      try {
+        await ensureSession();
+        ctl = new AbortController();
+        const res = await expoFetch(`${baseUrl()}/v1/cases/${id}/stream`, { headers: { authorization: `Bearer ${get().token}`, accept: "text/event-stream" }, signal: ctl.signal });
+        if (!res.ok || !res.body) throw new Error("stream " + res.status);
+        failures = 0;
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done || stopped) break;
+          buf += dec.decode(value, { stream: true });
+          let i: number;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const block = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            const ev = /^event: (.*)$/m.exec(block)?.[1];
+            const data = /^data: (.*)$/m.exec(block)?.[1];
+            if (!data) continue;
+            try {
+              const j = JSON.parse(data);
+              if (ev === "case") applyCase(j);
+              if (ev === "message") applyCaseMsg(j);
+            } catch {}
+          }
+        }
+      } catch {
+        if (stopped) return;
+        failures++;
+        if (failures >= 2) {
+          // Streaming unavailable on this network: fall back to polling.
+          poll();
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  };
+  stream();
+  watching = {
+    id,
+    stop: () => {
+      stopped = true;
+      ctl?.abort();
+      if (pollT) clearTimeout(pollT);
+    },
+  };
+}
+
+/* ---------------- documents ---------------- */
+export interface PickedFile {
+  uri: string;
+  name: string;
+  type: string;
+  isImage: boolean;
+  size?: number;
+}
+
+export async function uploadDocument(f: PickedFile) {
+  const s = get();
+  const expect = s.expectDoc;
+  set({ expectDoc: null });
+  const bubble = addMsg({ role: "user", image: f.isImage ? f.uri : undefined, fileName: f.isImage ? undefined : f.name, progress: 0, text: f.size ? `${Math.round(f.size / 1024)} KB` : undefined });
+  const typing = addMsg({ role: "system", text: "__reading__" });
+  try {
+    await ensureSession();
+    const fields: Record<string, string> = { lang: s.lang };
+    if (expect) fields.type = expect;
+    const r = await uploadMultipart<{ status: string; cards: Card[]; docs: DocsState; type: string; document_id: string }>("/v1/documents", f, fields, (p) => updateMsg(bubble, { progress: p }));
+    updateMsg(bubble, { progress: undefined });
+    removeMsg(typing);
+    set((x) => ({ docs: { ...x.docs, ...r.docs } }));
+    const cards = r.cards;
+    const spoken = cards[0]?.type === "doc_result" ? t(cards[0].text) : t(C.whichDoc);
+    addMsg({ role: "bot", cards, spoken });
+    if (r.status === "recognised") {
+      success();
+      set((x) => ({ flags: { ...x.flags, credit: true } }));
+    }
+    if (get().lastVoice) speak(spoken, L(), "last");
+  } catch (e) {
+    removeMsg(typing);
+    updateMsg(bubble, { progress: undefined });
+    if (expect && e instanceof ApiError && e.offline) {
+      // Offline: tick from the user's explicit checklist choice so the journey continues; it syncs as a chat later.
+      set((x) => ({ docs: { ...x.docs, [expect]: true } }));
+      addMsg({ role: "bot", offline: true, cards: [{ type: "doc_result", ok: true, text: { en: `Marked on this phone: ${DOCS[expect].en}. It will be checked when you’re back online.`, hi: `इस फ़ोन पर दर्ज: ${DOCS[expect].hi}। नेटवर्क आने पर जाँचा जाएगा।` }, details: [] }] });
+    } else addMsg({ role: "bot", text: t(e instanceof ApiError && e.status === 415 ? { en: e.message, hi: "कृपया फ़ोटो (JPEG/PNG) या PDF भेजें।" } : C.uploadFailed) });
+  }
+}
+
+export async function tagDocument(msgId: string, uploadId: string, type: DocKey) {
+  updateMsg(msgId, { resolved: true });
+  try {
+    const r = await api<{ status: string; cards: Card[]; docs: DocsState }>(`/v1/documents/${uploadId}`, { method: "PATCH", body: { type, lang: L() } });
+    set((x) => ({ docs: { ...x.docs, ...r.docs } }));
+    addMsg({ role: "bot", cards: r.cards, spoken: r.cards[0]?.type === "doc_result" ? t(r.cards[0].text) : "" });
+    if (r.status === "recognised") success();
+  } catch {
+    addMsg({ role: "bot", text: t(C.uploadFailed) });
+  }
+}
+
+/* ---------------- cash-flow template ---------------- */
+export async function submitCashflow(msgId: string, sales: number, expenses: number) {
+  updateMsg(msgId, { done: true });
+  const surplus = sales - expenses;
+  set((x) => ({ cash: { sales, expenses, surplus }, docs: { ...x.docs, cashflow: true } }));
+  try {
+    await ensureSession();
+    const r = await api<{ text: string; docs: DocsState }>("/v1/cashflow", { body: { sales, expenses, lang: L() } });
+    set((x) => ({ docs: { ...x.docs, ...r.docs } }));
+    addMsg({ role: "bot", text: r.text, spoken: r.text, reveal: true });
+  } catch {
+    const txt = L() === "hi" ? `नकदी-प्रवाह बन गया: हर महीने बचत ₹${surplus.toLocaleString("en-IN")}।` : `Cash-flow prepared: monthly surplus ₹${surplus.toLocaleString("en-IN")}.`;
+    addMsg({ role: "bot", text: txt, offline: true });
+  }
+  success();
+}
+
+export function openCashflowForm() {
+  addMsg({ role: "bot", cards: [{ type: "cashflow_form" }] });
+}
+
+/* ---------------- readiness pack ---------------- */
+export async function downloadPack(): Promise<boolean> {
+  const lang = L();
+  const working = addMsg({ role: "system", text: "__pack__" });
+  try {
+    await ensureSession();
+    const name = `${(get().profile?.name || "MSME").replace(/[^A-Za-z0-9]/g, "") || "MSME"}_Credit_Readiness_Pack.pdf`;
+    const dest = new File(Paths.cache, name);
+    if (dest.exists) dest.delete();
+    const task = File.createDownloadTask(`${baseUrl()}/v1/pack.pdf?lang=${lang}`, dest, { headers: { authorization: `Bearer ${get().token}` } });
+    const out = await task.downloadAsync();
+    removeMsg(working);
+    const uri = (out as unknown as { uri?: string })?.uri || dest.uri;
+    set((x) => ({ flags: { ...x.flags, pack: true }, online: true }));
+    addMsg({ role: "bot", text: tx(C.packReady, lang).replace("{f}", name) });
+    success();
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: name, UTI: "com.adobe.pdf" });
+    maybeAskRating("pack");
+    return true;
+  } catch {
+    removeMsg(working);
+    addMsg({ role: "bot", text: t(C.needsNetwork) });
+    return false;
+  }
+}
+
+/** Ask a question from a tile/home card: queue it and let the chat screen send it. */
+export function askInChat(q: string) {
+  set({ pendingPrompt: q });
+}
+
+export function planNow() {
+  const s = get();
+  return derivePlan({ profileDone: !!s.profile, profile: s.profile || { name: "", stage: "existing", sector: "retail", district: "", udyam: "no", turn: "lt20", goal: "0" }, flags: s.flags, docs: s.docs, caseId: s.caseId, caseStatus: s.caseStatus });
+}
+
+export const _test = { flagsFromCards, uid };
+export type { Msg };

@@ -1,0 +1,140 @@
+/** Base UI: script-aware text, pressables with instant feedback + haptics, cards, chips, pills. */
+import React, { memo } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
+import { router } from "expo-router";
+import { tx, type Bi, type SourceRef } from "@saathi/shared";
+import { fontFor, R, useTheme, type Weight } from "@/lib/theme";
+import { useLang } from "@/lib/store";
+import { tap } from "@/lib/haptics";
+
+type TxtProps = TextProps & { w?: Weight; size?: number; color?: string; children?: React.ReactNode; style?: StyleProp<TextStyle> };
+
+/** Text that picks Inter or Noto Sans Devanagari by script and keeps generous line height so Hindi never clips. */
+export const Txt = memo(function Txt({ w = 400, size = 14, color, style, children, ...rest }: TxtProps) {
+  const th = useTheme();
+  const lang = useLang();
+  const str = typeof children === "string" ? children : Array.isArray(children) ? children.filter((c) => typeof c === "string").join("") : undefined;
+  return (
+    <Text maxFontSizeMultiplier={1.6} {...rest} style={[{ fontFamily: fontFor(str, lang, w), fontSize: size, lineHeight: Math.round(size * 1.5), color: color || th.ink }, style]}>
+      {children}
+    </Text>
+  );
+});
+
+/** Bilingual text helper. */
+export function T({ b, ...p }: TxtProps & { b: Bi | string }) {
+  const lang = useLang();
+  return <Txt {...p}>{tx(b, lang)}</Txt>;
+}
+
+type BtnProps = Omit<PressableProps, "style" | "children"> & {
+  label?: string;
+  kind?: "cta" | "ghost" | "blue" | "chip" | "plain";
+  small?: boolean;
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+  children?: React.ReactNode;
+  haptic?: boolean;
+};
+
+export const Btn = memo(function Btn({ label, kind = "cta", small, loading, style, children, onPress, disabled, haptic = true, ...rest }: BtnProps) {
+  const th = useTheme();
+  const bg = kind === "cta" ? th.navy : kind === "blue" ? th.blue : kind === "chip" ? th.surface2 : kind === "plain" ? "transparent" : th.surface;
+  const fg = kind === "cta" || kind === "blue" ? th.onNavy : kind === "chip" ? th.blue : th.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled || loading}
+      onPress={(e) => {
+        if (haptic) tap();
+        onPress?.(e);
+      }}
+      android_ripple={{ color: "rgba(47,91,234,0.15)", borderless: false }}
+      style={({ pressed }) => [
+        {
+          backgroundColor: bg,
+          borderRadius: kind === "chip" ? 999 : 12,
+          paddingVertical: kind === "chip" ? 6 : small ? 9 : 13,
+          paddingHorizontal: kind === "chip" ? 12 : small ? 12 : 16,
+          borderWidth: kind === "ghost" || kind === "chip" ? 1 : 0,
+          borderColor: th.line,
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "row",
+          gap: 6,
+          opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        },
+        style,
+      ]}
+      {...rest}
+    >
+      {loading ? <ActivityIndicator color={fg} size="small" /> : null}
+      {children ?? (label ? <Txt w={600} size={small || kind === "chip" ? 13 : 15} color={fg} style={{ textAlign: "center" }}>{label}</Txt> : null)}
+    </Pressable>
+  );
+});
+
+export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  const th = useTheme();
+  return <View style={[{ backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, padding: 14 }, style]}>{children}</View>;
+}
+
+export function Pill({ text, tone = "ok" }: { text: string; tone?: "ok" | "warn" | "block" | "info" }) {
+  const th = useTheme();
+  const bg = tone === "ok" ? th.greenSoft : tone === "warn" ? th.amberSoft : tone === "info" ? th.blueSoft : th.redSoft;
+  const fg = tone === "ok" ? th.green : tone === "warn" ? th.amber : tone === "info" ? th.blue : th.red;
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, alignSelf: "flex-start" }}>
+      <Txt w={600} size={11.5} color={fg}>
+        {text}
+      </Txt>
+    </View>
+  );
+}
+
+/** Dated source chip (V5): tapping opens the official-source sheet. */
+export const SourceChip = memo(function SourceChip({ src }: { src: SourceRef }) {
+  const th = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Source ${src.source} ${src.version}`}
+      onPress={() => {
+        tap();
+        router.push({ pathname: "/source/[id]", params: { id: src.id } });
+      }}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, borderWidth: 1, borderColor: th.line, backgroundColor: th.surface2, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, marginTop: 6, marginRight: 6, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Txt size={11.5} w={500} color={th.blue}>
+        ▤ {src.source} · {src.version} · {src.verifiedOn}
+      </Txt>
+    </Pressable>
+  );
+});
+
+export function Note({ children }: { children: React.ReactNode }) {
+  const th = useTheme();
+  return (
+    <View style={{ backgroundColor: th.amberSoft, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10, marginTop: 10 }}>
+      <Txt size={12.5} color={th.ink}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+export function Bar({ value, color }: { value: number; color?: string }) {
+  const th = useTheme();
+  return (
+    <View style={{ height: 6, borderRadius: 9, backgroundColor: th.line, overflow: "hidden", flex: 1 }}>
+      <View style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, height: "100%", backgroundColor: color || th.green }} />
+    </View>
+  );
+}
+
+export const s = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  item: { flexDirection: "row", gap: 10, paddingVertical: 8 },
+});
