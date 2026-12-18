@@ -22,7 +22,8 @@ import {
   type Lang,
   type SourceRef,
 } from "@saathi/shared";
-import { replyLang } from "@saathi/shared";
+import { replyLang, type Bi } from "@saathi/shared";
+import { translate } from "../server/translate";
 
 export { CONFIDENCE_GATE };
 
@@ -36,7 +37,12 @@ export interface ChatResult {
   confidence: number;
   cards: Card[];
   sources: SourceRef[];
+  /** Spoken text in the reply language. */
   spoken: string;
+  /** The answer in both languages (the second side is "" when translation was unavailable). */
+  spoken_bi: Bi;
+  /** The user's question in both languages. */
+  user_text: Bi;
   kb_ids: string[];
   kb_version: string;
   rules_version: string;
@@ -53,7 +59,7 @@ export interface ChatResult {
   };
 }
 
-export async function answer(sessionId: string, q: string, uiLang: Lang, channel: Channel): Promise<ChatResult> {
+export async function answer(sessionId: string, q: string, uiLang: Lang, channel: Channel, given: { q_hi?: string; q_en?: string } = {}): Promise<ChatResult> {
   const lang = replyLang(q, uiLang, channel);
   const t0 = Date.now();
   const kb = kbFromJson();
@@ -65,19 +71,23 @@ export async function answer(sessionId: string, q: string, uiLang: Lang, channel
   const userMsg = await db.message.create({ data: { sessionId, role: "user", text: q.slice(0, 500), channel, lang } });
   await logEvent({ type: "query", sessionId, lang, channel });
 
-  const r = await handle({ q, lang, channel, profile, docs }, { kb, llm });
+  // The question's other-language side runs in parallel with the pipeline (never blocks or fails the answer).
+  const userTextP = bothSides(q, given.q_hi, given.q_en);
+  const r = await handle({ q, lang, channel, profile, docs }, { kb, llm, translate });
   let cards = r.cards;
   let caseId: string | null = null;
   let spoken = r.spoken;
+  let spokenBi: Bi | null = r.spokenBi;
 
   if (r.action === "create_case") {
     const c = await createCase(sessionId, r.q, lang, channel);
     caseId = c.caseId;
     cards = [c.card];
-    spoken =
-      lang === "hi"
-        ? `रेफ़रल बन गया। केस आईडी ${c.caseId}। सलाहकार 2 कार्य दिवस में संपर्क करेंगे।`
-        : `Referral created. Case ID ${c.caseId}. A counsellor will respond within 2 working days.`;
+    spokenBi = {
+      hi: `रेफ़रल बन गया। केस आईडी ${c.caseId}। सलाहकार 2 कार्य दिवस में संपर्क करेंगे।`,
+      en: `Referral created. Case ID ${c.caseId}. A counsellor will respond within 2 working days.`,
+    };
+    spoken = spokenBi[lang];
   }
 
   // Journey flags drive "My plan".
@@ -136,6 +146,8 @@ export async function answer(sessionId: string, q: string, uiLang: Lang, channel
     cards,
     sources,
     spoken,
+    spoken_bi: spokenBi && spokenBi.hi && spokenBi.en ? spokenBi : await bothSidesOf(spoken, lang),
+    user_text: await userTextP,
     kb_ids: r.kbIds,
     kb_version: kbVersion,
     rules_version: RULES_VERSION,
@@ -143,4 +155,20 @@ export async function answer(sessionId: string, q: string, uiLang: Lang, channel
     docs: await docsOf(sessionId, profile),
     trace: { router: r.router, provider: r.provider, model: r.model, latency_ms: latency, grounding: r.grounding, decision_label: r.decisionLabel, steps: r.steps },
   };
+}
+
+/** The question in both languages; uses what the app already has (e.g. from /v1/stt) and translates the rest. */
+async function bothSides(q: string, qHi?: string, qEn?: string): Promise<Bi> {
+  const isHi = /[\u0900-\u097F]/.test(q);
+  const hi = qHi || (isHi ? q : "");
+  const en = qEn || (!isHi ? q : "");
+  const [h, e] = await Promise.all([hi ? hi : translate(q, "hi"), en ? en : translate(q, "en")]);
+  return { hi: h || (isHi ? q : ""), en: e || (!isHi ? q : "") };
+}
+
+/** A one-language answer → both languages (other side "" if translation is unavailable, e.g. HTTP 429). */
+async function bothSidesOf(text: string, lang: Lang): Promise<Bi> {
+  const other: Lang = lang === "hi" ? "en" : "hi";
+  const t = text ? await translate(text, other) : "";
+  return { [lang]: text, [other]: t || "" } as Bi;
 }

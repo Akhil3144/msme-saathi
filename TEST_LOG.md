@@ -53,3 +53,6 @@ Config: `LLM_PROVIDER=openai_compatible`, Groq `openai/gpt-oss-120b` (llama-3.3-
 - **Offline router:** broader Hindi/Hinglish/English patterns for credit, compliance, market and setup; loan words are checked before compliance; decision and off-topic checks still come first.
 - **Eval:** 76 items (+15 natural phrasings). Rules router 76/76 = 100%; LLM router 76/76 = 100% (rules fallback on any Groq error). Unit tests 37/37.
 - **Watch:** Groq free tier rate-limits (HTTP 429); the app falls back to the rules engine, so answers stay correct but lose the LLM's natural phrasing.
+
+## Bilingual voice — 18 Dec 2026
+- Lekha `say` audio "मुझे पाँच लाख का लोन चाहिए, कौन से कागज़ चाहिए?" → `/v1/stt?lang=hi` (whisper-large-v3, 1.8 s): Devanagari "मुझे पांच लाग का लोन चाहिए, कौन सी कागस चाहिए।" + English "I need a loan of 5 lakh, what documents are required?" → `/v1/chat`: credit_readiness / credit card (1.0 s), user_text {hi,en}, spoken_bi {hi,en}. The Mudra answer the LLM generated was translated to English and passed the number check. The app shows 🔊 हिंदी / 🔊 English chips and a grey second line in the user bubble. Translation errors (e.g. Groq 429) drop only the second language. Small word errors in the transcript come from the synthetic voice; recheck with a real voice on the iPhone.

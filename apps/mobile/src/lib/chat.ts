@@ -31,6 +31,8 @@ const t = (o: { en: string; hi: string }) => tx(o, L());
 
 interface ChatResponse {
   lang?: Lang;
+  spoken_bi?: { hi: string; en: string };
+  user_text?: { hi: string; en: string };
   intent: string;
   decision: string;
   decision_detail: string;
@@ -68,7 +70,7 @@ export async function rate(msgId: string, journey: string, value: number) {
 }
 
 /** Send a user message (typed, spoken or tapped). */
-export async function send(q: string, channel: "text" | "voice" = "text") {
+export async function send(q: string, channel: "text" | "voice" = "text", given: { q_hi?: string; q_en?: string } = {}) {
   q = q.trim();
   if (!q) return;
   // Reply language (shared rule): a Devanagari question switches the app to Hindi so cards and speech match.
@@ -90,7 +92,9 @@ export async function send(q: string, channel: "text" | "voice" = "text") {
   }
   if (s.busy) return;
 
-  addMsg({ role: "user", text: q, channel });
+  const isHiQ = /[\u0900-\u097F]/.test(q);
+  const altNow = (isHiQ ? given.q_en : given.q_hi) || undefined;
+  const userId = addMsg({ role: "user", text: q, channel, alt: altNow && altNow !== q ? altNow : undefined });
   const typingId = addMsg({ role: "system", text: "__typing__" });
   set({ busy: true });
   let spoken = "";
@@ -98,11 +102,15 @@ export async function send(q: string, channel: "text" | "voice" = "text") {
   try {
     await flushQueue();
     await ensureSession();
-    const r = await api<ChatResponse>("/v1/chat", { body: { q, lang: L(), channel }, timeout: 15_000 });
+    const r = await api<ChatResponse>("/v1/chat", { body: { q, q_hi: given.q_hi, q_en: given.q_en, lang: L(), channel }, timeout: 20_000 });
+    const alt = r.user_text ? (isHiQ ? r.user_text.en : r.user_text.hi) : "";
+    if (alt && alt !== q) updateMsg(userId, { alt });
     removeMsg(typingId);
     spoken = r.spoken;
     if (r.lang) replyIn = r.lang;
-    addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, reveal: true });
+    const bi = r.spoken_bi && (r.spoken_bi.hi || r.spoken_bi.en) ? r.spoken_bi : undefined;
+    addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, spokenBi: bi, reveal: true });
+    if (bi?.[L()]) spoken = bi[L()];
     set((x) => ({ docs: { ...x.docs, ...r.docs }, flags: { ...x.flags, ...flagsFromCards(r.cards) }, ...(r.case_id ? { caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" } : {}) }));
     afterCards(r.cards);
   } catch (e) {
@@ -111,7 +119,8 @@ export async function send(q: string, channel: "text" | "voice" = "text") {
   } finally {
     set({ busy: false });
   }
-  if (channel === "voice" && spoken) speak(spoken, replyIn, "last");
+  // Voice questions auto-play in the app's current language (falls back to the reply language).
+  if (channel === "voice" && spoken) speak(spoken, /[\u0900-\u097F]/.test(spoken) ? "hi" : replyIn, "last");
 }
 
 /** Offline / server failure: run the rules pipeline on the phone. */
@@ -128,10 +137,11 @@ function answerLocally(q: string, channel: "text" | "voice", _e: unknown): strin
       return;
     }
     const sources = r.kbIds.filter((k) => kb[k]).map((k) => srcRef(kb, k));
-    addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, offline: true, reveal: true });
+    addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, spokenBi: r.spokenBi || undefined, offline: true, reveal: true });
     set((x) => ({ flags: { ...x.flags, ...flagsFromCards(r.cards) } }));
     afterCards(r.cards);
-    if (channel === "voice") speak(r.spoken, lang, "last");
+    // Voice questions auto-play in the app's current language.
+    if (channel === "voice") speak(r.spokenBi?.[get().lang] || r.spoken, get().lang, "last");
   });
   return spoken;
 }
@@ -289,7 +299,7 @@ export async function uploadDocument(f: PickedFile) {
     set((x) => ({ docs: { ...x.docs, ...r.docs } }));
     const cards = r.cards;
     const spoken = cards[0]?.type === "doc_result" ? t(cards[0].text) : t(C.whichDoc);
-    addMsg({ role: "bot", cards, spoken });
+    addMsg({ role: "bot", cards, spoken, spokenBi: cards[0]?.type === "doc_result" ? { hi: tx(cards[0].text, "hi"), en: tx(cards[0].text, "en") } : { hi: C.whichDoc.hi, en: C.whichDoc.en } });
     if (r.status === "recognised") {
       success();
       set((x) => ({ flags: { ...x.flags, credit: true } }));

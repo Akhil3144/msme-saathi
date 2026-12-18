@@ -25,9 +25,13 @@ export interface HandleInput {
 export interface HandleDeps {
   kb: KbMap;
   llm: LLM | null;
+  /** Optional translator for generated answers; returns null when unavailable (never throws upstream). */
+  translate?: (text: string, to: Lang) => Promise<string | null>;
 }
 export interface HandleResult {
   q: string;
+  /** Spoken text in both languages (null only when a translation was unavailable). */
+  spokenBi: Bi | null;
   intent: Intent;
   decision: Decision;
   decisionLabel: string;
@@ -166,6 +170,7 @@ export async function handle(input: HandleInput, deps: HandleDeps): Promise<Hand
       confidence: 0.97,
       cards: [{ type: "text", text: MSG.injection }],
       spoken: tx(MSG.injection, lang),
+      spokenBi: MSG.injection,
       router: "Input guard (code)",
       model: null,
     };
@@ -178,7 +183,8 @@ export async function handle(input: HandleInput, deps: HandleDeps): Promise<Hand
   const confidence = r.confidence;
   const out = (decision: Decision, decisionLabel: string, cards: Card[], spoken: Bi | string, extra: Partial<HandleResult> = {}): HandleResult => {
     steps.push({ step: "policy", result: decisionLabel, ok: decision === "rules_card" || decision === "grounded_answer" || decision === "greeting" || decision === "upload_guidance" || decision === "handoff_created" });
-    return { ...base, intent, kbIds, confidence, router: r.router, model: r.model, decision, decisionLabel, cards, spoken: typeof spoken === "string" ? spoken : tx(spoken, lang), ...extra };
+    const spokenBi = typeof spoken === "string" ? (spoken ? null : { en: "", hi: "" }) : spoken;
+    return { ...base, intent, kbIds, confidence, router: r.router, model: r.model, decision, decisionLabel, cards, spoken: typeof spoken === "string" ? spoken : tx(spoken, lang), spokenBi, ...extra };
   };
   const gate = (text: Bi, reason: "decision" | "low_confidence" | "no_content", showConf: boolean): Card => ({
     type: "gate",
@@ -219,33 +225,40 @@ export async function handle(input: HandleInput, deps: HandleDeps): Promise<Hand
     if (intent === "business_setup" || profile.stage === "aspiring") {
       const c = setupCard(profile, deps.kb);
       const steps2 = c.type === "setup" ? c.steps : [];
-      const say = (hi ? "व्यवसाय शुरुआत के कदम: " : "Steps to start your business: ") + steps2.map((s, i) => `${i + 1}. ${tx(s.title, lang)}`).join(". ");
+      const sayL = (l: Lang) => (l === "hi" ? "व्यवसाय शुरुआत के कदम: " : "Steps to start your business: ") + steps2.map((s, i) => `${i + 1}. ${tx(s.title, l)}`).join(". ");
+      const say: Bi = { en: sayL("en"), hi: sayL("hi") };
       return out("rules_card", `Rules engine: Business Setup pack (rules ${RULES_VERSION})`, [c], say, { kbIds: steps2.filter((s) => s.src).map((s) => s.src!.id) });
     }
     const c = complianceCard(profile, deps.kb);
     const items = c.type === "compliance" ? c.items : [];
-    const say = tx(c.type === "compliance" ? c.intro : "", lang) + " " + items.map((it, i) => `${i + 1}. ${tx(it.title, lang)}`).join(". ");
+    const sayL = (l: Lang) => tx(c.type === "compliance" ? c.intro : "", l) + " " + items.map((it, i) => `${i + 1}. ${tx(it.title, l)}`).join(". ");
+    const say: Bi = { en: sayL("en"), hi: sayL("hi") };
     return out("rules_card", `Rules engine: profile-matched checklist (rules ${RULES_VERSION})`, [c], say, { kbIds: Array.from(new Set(items.map((i) => i.src.id))) });
   }
   if (intent === "credit_readiness")
-    return out("rules_card", `Rules engine: readiness checklist (rules ${RULES_VERSION})`, [creditCard(profile, deps.kb)], creditSpoken(profile, input.docs, hi), {
+    return out("rules_card", `Rules engine: readiness checklist (rules ${RULES_VERSION})`, [creditCard(profile, deps.kb)], { en: creditSpoken(profile, input.docs, false), hi: creditSpoken(profile, input.docs, true) }, {
       kbIds: ["docs", "mudra", "cgtmse"],
     });
   if (intent === "market_access") {
     const c = marketCard(profile, deps.kb, input.docs);
     const ch = c.type === "market" ? c.channels : [];
-    const say = (hi ? "आपके लिए बाज़ार विकल्प: " : "Market options for you: ") + ch.map((x) => tx(x.title, lang)).join(", ");
+    const sayL = (l: Lang) => (l === "hi" ? "आपके लिए बाज़ार विकल्प: " : "Market options for you: ") + ch.map((x) => tx(x.title, l)).join(", ");
+    const say: Bi = { en: sayL("en"), hi: sayL("hi") };
     return out("rules_card", `Rules engine: validated market links (rules ${RULES_VERSION})`, [c], say, { kbIds: ch.map((x) => x.src.id) });
   }
 
   // 6–7. scheme_info → grounded generation + grounding check
   const sources = kbIds.map((k) => srcRef(deps.kb, k));
-  const verbatim = kbIds.map((k) => deps.kb[k].text[lang]).join(" ");
+  const verbatimL = (l: Lang) => kbIds.map((k) => deps.kb[k].text[l]).join(" ");
+  const verbatim = verbatimL(lang);
+  const other: Lang = lang === "hi" ? "en" : "hi";
   const facts = kbIds.map((k) => `[${k}] ${deps.kb[k].text.en}\n[${k} · hi] ${deps.kb[k].text.hi}`).join("\n");
   const version = kbIds.map((k) => `${k}@${deps.kb[k].version}`).join(", ");
-  const grounded = (text: string, grounding: string, isVerbatim: boolean): HandleResult => {
+  const grounded = (text: string, grounding: string, isVerbatim: boolean, alt?: string | null): HandleResult => {
     steps.push({ step: "grounding_check", result: grounding, ok: !/FAILED|unavailable/.test(grounding) });
-    return out("grounded_answer", isVerbatim ? "Answered: approved text verbatim" : "Answered from approved content (grounded)", [{ type: "grounded", text, lang, sources, grounding, verbatim: isVerbatim }], text, { grounding });
+    const altText = isVerbatim ? verbatimL(other) : alt || null;
+    const bi = altText ? ({ [lang]: text, [other]: altText } as Bi) : text;
+    return out("grounded_answer", isVerbatim ? "Answered: approved text verbatim" : "Answered from approved content (grounded)", [{ type: "grounded", text, lang, sources, grounding, verbatim: isVerbatim, alt: altText }], bi, { grounding });
   };
 
   if (!deps.llm || !r.model) return grounded(verbatim, "Rules engine: approved text shown verbatim (no generation)", true);
@@ -258,7 +271,14 @@ export async function handle(input: HandleInput, deps: HandleDeps): Promise<Hand
     steps.push({ step: "grounded_generation", result: `${deps.llm.model("answer")} wrote ${text.length} chars`, ok: true });
     const g = checkGrounding(text, facts, q);
     if (!g.ok) return grounded(verbatim, `grounding FAILED (${g.unsupported.join(", ")} not in source) → replaced with approved text`, true);
-    return grounded(text, `Passed: all ${g.checked} number(s) found in the approved source`, false);
+    // Second language: translate, then run the same numeric grounding check on the translation; drop it if it fails.
+    let alt: string | null = null;
+    if (deps.translate) {
+      const t = await deps.translate(text, other).catch(() => null);
+      if (t && checkGrounding(t, facts, q).ok) alt = t;
+      steps.push({ step: "translation", result: t ? (alt ? `→ ${other}, numbers checked` : `→ ${other} dropped (number mismatch)`) : `→ ${other} unavailable`, ok: !!alt });
+    }
+    return grounded(text, `Passed: all ${g.checked} number(s) found in the approved source`, false, alt);
   } catch (e) {
     return grounded(verbatim, `AI unavailable (${(e as Error).message.slice(0, 40)}) → approved text shown verbatim`, true);
   }

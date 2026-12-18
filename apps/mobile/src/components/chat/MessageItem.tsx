@@ -68,24 +68,31 @@ function Reveal({ text, on, id }: { text: string; on?: boolean; id: string }) {
   return <Txt size={14.5}>{n >= words.length ? text : words.slice(0, n).join("")}</Txt>;
 }
 
-function Listen({ msg }: { msg: Msg }) {
+function Chip({ id, text, lang, label }: { id: string; text: string; lang: "hi" | "en"; label: string }) {
   const th = useTheme();
-  const lang = useLang();
   const [playing, setPlaying] = useState(false);
-  useEffect(() => onSpeaking((id) => setPlaying(id === msg.id)), [msg.id]);
-  if (!msg.spoken) return null;
+  useEffect(() => onSpeaking((cur) => setPlaying(cur === id)), [id]);
   return (
-    <Btn
-      kind="chip"
-      small
-      accessibilityLabel={tx(playing ? C.stop : C.listen, lang)}
-      onPress={() => (playing ? stopSpeaking() : speak(msg.spoken!, lang, msg.id))}
-      style={{ alignSelf: "flex-start", marginTop: 8 }}
-    >
+    <Btn kind="chip" small accessibilityLabel={label} onPress={() => (playing ? stopSpeaking() : speak(text, lang, id))}>
       <Txt w={600} size={12.5} color={th.blue}>
-        {playing ? "■ " + tx(C.stop, lang) : "🔊 " + tx(C.listen, lang)}
+        {playing ? "■ " : "🔊 "}
+        {label}
       </Txt>
     </Btn>
+  );
+}
+
+/** Two listen chips (हिंदी / English); starting one stops the other (speak() stops any current speech). */
+function Listen({ msg }: { msg: Msg }) {
+  const bi = msg.spokenBi;
+  const hi = bi?.hi || (msg.spoken && /[\u0900-\u097F]/.test(msg.spoken) ? msg.spoken : "");
+  const en = bi?.en || (msg.spoken && !/[\u0900-\u097F]/.test(msg.spoken) ? msg.spoken : "");
+  if (!hi && !en) return null;
+  return (
+    <View style={{ flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+      {hi ? <Chip id={`${msg.id}:hi`} text={hi} lang="hi" label="हिंदी" /> : null}
+      {en ? <Chip id={`${msg.id}:en`} text={en} lang="en" label="English" /> : null}
+    </View>
   );
 }
 
@@ -123,6 +130,11 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
             <Txt size={14.5} color={th.onNavy}>
               {msg.text}
             </Txt>
+            {msg.alt ? (
+              <Txt size={12} color={th.onNavy} style={{ opacity: 0.7, marginTop: 2 }}>
+                {msg.alt}
+              </Txt>
+            ) : null}
           </View>
         ) : msg.text ? (
           <Txt size={11.5} color={th.ink3}>
@@ -158,7 +170,7 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
           c.type === "grounded" ? (
             <View key={i}>
               <Reveal text={c.text} on={msg.reveal} id={msg.id} />
-              {c.verbatim && c.lang === "hi" ? <Sub b={{ en: c.sources.map((s) => KB[s.id]?.text.en).filter(Boolean).join(" "), hi: "" }} /> : null}
+              {c.alt && c.lang === "hi" ? <Sub b={{ en: c.alt, hi: "" }} /> : c.verbatim && c.lang === "hi" ? <Sub b={{ en: c.sources.map((s) => KB[s.id]?.text.en).filter(Boolean).join(" "), hi: "" }} /> : null}
             </View>
           ) : (
             <View key={i} style={i ? { marginTop: 10 } : undefined}>

@@ -154,18 +154,15 @@ class AzureTTS implements TTS {
 /* ---------------- OpenAI-compatible Whisper (/audio/transcriptions) ----------------
  * Covers a self-hosted Whisper in an Indian data centre (faster-whisper-server, vLLM, whisper.cpp server)
  * or Azure OpenAI Whisper in Central India.                                                                 */
-const WHISPER_PROMPT_HI = "नमस्ते, मैं अपने व्यवसाय के बारे में हिंदी में पूछ रही हूँ। जीएसटी, उद्यम, मुद्रा लोन।";
+const WHISPER_PROMPT_HI = "नमस्ते, मैं अपने व्यवसाय के बारे में हिंदी में पूछ रही हूँ। लोन, जीएसटी, उद्यम, मुद्रा।";
 const WHISPER_PROMPT_MIX = "Namaste. नमस्ते, मुझे लोन चाहिए। Mudra loan, GST, Udyam registration, working capital.";
-const ARABIC = /[\u0600-\u06FF]/;
 
 class WhisperSTT implements STT {
   provider = "openai_compatible_whisper";
   model = env("WHISPER_MODEL", "whisper-1");
   async transcribe(audio: Bytes, mime: string, lang: Lang): Promise<string> {
-    const text = await this.call(audio, mime, lang, this.model);
-    // Hindi sometimes comes back in Urdu script: retry once, pinned to Hindi, on the strongest Whisper model.
-    if (ARABIC.test(text)) return (await this.call(audio, mime, "hi", "whisper-large-v3").catch(() => text)) || text;
-    return text;
+    // Hindi: always the strongest Whisper model, pinned to Hindi. Script fixes (Urdu/Latin → Devanagari) happen in /v1/stt.
+    return this.call(audio, mime, lang, lang === "hi" ? "whisper-large-v3" : this.model);
   }
   private async call(audio: Bytes, mime: string, lang: Lang, model: string): Promise<string> {
     const fd = new FormData();

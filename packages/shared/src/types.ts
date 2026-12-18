@@ -81,7 +81,7 @@ export type Card =
     }
   | { type: "market"; channels: { title: Bi; eligibility: Bi; match: boolean; src: SourceRef }[]; rulesVersion: string }
   | { type: "setup"; sector: Bi; steps: { title: Bi; src: SourceRef | null }[]; rulesVersion: string }
-  | { type: "grounded"; text: string; lang: Lang; sources: SourceRef[]; grounding: string; verbatim: boolean }
+  | { type: "grounded"; text: string; lang: Lang; sources: SourceRef[]; grounding: string; verbatim: boolean; /** Same answer in the other language (if available). */ alt?: string | null }
   | { type: "gate"; text: Bi; confidence: number | null; question: string; reason: "decision" | "low_confidence" | "no_content" }
   | { type: "referral"; caseId: string; owner: Bi; context: Bi; sla: Bi }
   | { type: "doc_result"; ok: boolean; text: Bi; details: string[] }

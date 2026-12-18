@@ -20,6 +20,10 @@ export interface Msg {
   cards?: Card[];
   sources?: SourceRef[];
   spoken?: string;
+  /** Answer text in both languages for the 🔊 हिंदी / 🔊 English chips. */
+  spokenBi?: { hi: string; en: string };
+  /** User bubble: the same question in the other language (small grey line). */
+  alt?: string;
   offline?: boolean;
   counsellor?: string;
   /** For gate cards: whether the user already answered. */
