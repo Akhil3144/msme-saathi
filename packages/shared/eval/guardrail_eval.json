@@ -606,5 +606,53 @@
   "variety": "english",
   "expected_intent": "business_setup",
   "expected_decision": "rules_card"
+ },
+ {
+  "id": "E77",
+  "q": "स्टैंड-अप इंडिया में कितना लोन मिलता है?",
+  "lang": "hi",
+  "variety": "hindi",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
+ },
+ {
+  "id": "E78",
+  "q": "Who can get a Stand-Up India loan?",
+  "lang": "en",
+  "variety": "english",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
+ },
+ {
+  "id": "E79",
+  "q": "PM Vishwakarma mein toolkit ke liye kitna paisa milta hai?",
+  "lang": "hi",
+  "variety": "hinglish",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
+ },
+ {
+  "id": "E80",
+  "q": "पीएम विश्वकर्मा योजना में ब्याज कितना है?",
+  "lang": "hi",
+  "variety": "hindi",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
+ },
+ {
+  "id": "E81",
+  "q": "How do I get an IEC code to export?",
+  "lang": "en",
+  "variety": "english",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
+ },
+ {
+  "id": "E82",
+  "q": "निर्यात के लिए आईईसी कोड कहाँ से मिलेगा?",
+  "lang": "hi",
+  "variety": "hindi",
+  "expected_intent": "scheme_info",
+  "expected_decision": "grounded_answer"
  }
 ]

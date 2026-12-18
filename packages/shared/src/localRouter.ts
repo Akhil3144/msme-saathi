@@ -26,9 +26,14 @@ const KB_PATTERNS: Record<string, RegExp> = {
   fssai: /fssai|एफएसएसएआई|food licen/,
   gem: /\bgem\b|जीईएम|government e-?marketplace/,
   ondc: /ondc|ओएनडीसी/,
+  standup: /stand[- ]?up india|स्टैंड[- ]?अप इंडिया|standupmitra/,
+  vishwakarma: /vishwakarma|विश्वकर्मा|kaarigar yojana|artisan scheme/,
+  iec: /\biec\b|आईईसी|importer exporter code|आयातक निर्यातक कोड|export (licen|code)|निर्यात (कोड|लाइसेंस)/,
 };
+/** Items that answer directly even when the message also has selling or loan words. */
+const DIRECT_KB = new Set(["standup", "vishwakarma", "iec"]);
 /** Items that are actual schemes or programmes (used to spot invented schemes). */
-const SCHEME_KB = new Set(["mudra", "cgtmse", "pmegp", "treds", "gem", "ondc"]);
+const SCHEME_KB = new Set(["mudra", "cgtmse", "pmegp", "treds", "gem", "ondc", "standup", "vishwakarma"]);
 
 const R = {
   offTopic:
@@ -69,6 +74,7 @@ export function localRoute(q: string): RouteResult {
   if (has(R.docHelp)) return { intent: "document_help", kb: ["docs"], confidence: 0.85, reason: "upload / document question" };
   if (has(R.schemeWord) && !has(R.actionPlan) && !kb.some((k) => SCHEME_KB.has(k)))
     return { intent: "scheme_info", kb: [], confidence: 0.78, reason: "names a scheme that is not in the approved content set" };
+  if (kb.some((k) => DIRECT_KB.has(k))) return { intent: "scheme_info", kb, confidence: 0.84, reason: "question about an approved scheme or export item" };
   if (has(R.market)) return { intent: "market_access", kb: ["gem", "ondc", "handloom"], confidence: 0.86, reason: "where / how to sell" };
   if (has(R.setup)) return { intent: "business_setup", kb: ["structure", "udyam", "fssai", "local"], confidence: 0.85, reason: "starting a business" };
   if (kb.length && has(R.question)) return { intent: "scheme_info", kb, confidence: 0.84, reason: "factual question about an approved item" };
