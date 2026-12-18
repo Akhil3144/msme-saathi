@@ -3,7 +3,7 @@ import { Linking, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { kbFromJson, tx } from "@saathi/shared";
-import { Btn, Card, Pill, Txt } from "@/components/ui";
+import { Btn, Card, Icon, Pill, Txt } from "@/components/ui";
 import { C } from "@/lib/copy";
 import { useLang } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
@@ -20,11 +20,12 @@ export default function Source() {
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   return (
     <ScrollView style={{ flex: 1, backgroundColor: th.bg }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24, gap: 14 }}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="document-text-outline" size={20} color={th.ink3} />
         <Txt w={700} size={13} color={th.ink3} style={{ flex: 1 }}>
-          ▤ {tx(C.sourceTitle, lang).toUpperCase()}
+          {tx(C.sourceTitle, lang).toUpperCase()}
         </Txt>
-        <Btn kind="plain" small label="✕" accessibilityLabel="Close" onPress={close} />
+        <Btn kind="plain" small icon="close" accessibilityLabel="Close" onPress={close} />
       </View>
       {!k ? (
         <Txt>{tx(C.error, lang)}</Txt>

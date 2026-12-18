@@ -5,7 +5,7 @@ import { T as UI, lakh, tx } from "@saathi/shared";
 import { Header } from "@/components/Header";
 import { OfflineBanner, ProgressRing } from "@/components/misc";
 import { openUpload } from "@/components/UploadSheet";
-import { Card, Pill, Txt } from "@/components/ui";
+import { Bar, Card, Icon, Txt, type IconName } from "@/components/ui";
 import { C } from "@/lib/copy";
 import { askInChat, planNow } from "@/lib/chat";
 import { questionFor, type Journey } from "@/lib/questions";
@@ -21,7 +21,16 @@ function go(j: Journey) {
   router.navigate("/chat");
 }
 
-function Tile({ icon, title, sub, onPress }: { icon: string; title: string; sub: string; onPress: () => void }) {
+const DESC = {
+  compliance: { hi: "जीएसटी, उद्यम, आयकर — क्या लागू है", en: "GST, Udyam, tax — what applies to you" },
+  credit: { hi: "लोन के लिए दस्तावेज़ और तैयारी", en: "Documents and readiness for a loan" },
+  market: { hi: "GeM, ONDC और नए खरीदार", en: "GeM, ONDC and new buyers" },
+  setup: { hi: "नया काम शुरू करने के कदम", en: "Steps to start a new business" },
+  counsellor: { hi: "SIDBI सलाहकार से बात करें", en: "Talk to a SIDBI counsellor" },
+  upload: { hi: "फ़ोटो या PDF — JPEG · PNG · PDF", en: "Photo or PDF — JPEG · PNG · PDF" },
+};
+
+function Tile({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
   const th = useTheme();
   return (
     <Pressable
@@ -31,16 +40,21 @@ function Tile({ icon, title, sub, onPress }: { icon: string; title: string; sub:
         tap();
         onPress();
       }}
-      android_ripple={{ color: "rgba(47,91,234,0.12)" }}
-      style={({ pressed }) => ({ width: "48%", backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, borderRadius: R, padding: 12, gap: 4, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+      android_ripple={{ color: "rgba(15,118,110,0.12)" }}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, borderRadius: R, paddingVertical: 12, paddingHorizontal: 14, opacity: pressed ? 0.8 : 1 })}
     >
-      <Txt size={22}>{icon}</Txt>
-      <Txt w={700} size={14}>
-        {title}
-      </Txt>
-      <Txt size={11.5} color={th.ink3}>
-        {sub}
-      </Txt>
+      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: th.blueSoft, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={24} color={th.blue} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt w={600} size={16}>
+          {title}
+        </Txt>
+        <Txt size={13} color={th.ink2} numberOfLines={2}>
+          {sub}
+        </Txt>
+      </View>
+      <Icon name="chevron-forward" size={20} color={th.ink3} />
     </Pressable>
   );
 }
@@ -60,63 +74,80 @@ export default function Home() {
       <Header />
       <OfflineBanner />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
-        <Txt w={700} size={22}>
-          {hello} 👋
+        <Txt w={700} size={26}>
+          {hello}
         </Txt>
-        <Txt size={12.5} color={th.ink3} w={600}>
-          {tx(UI.first, lang).toUpperCase()}
-        </Txt>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            tap();
-            go(aspiring ? "setup" : "compliance");
-          }}
-          style={({ pressed }) => ({ backgroundColor: th.blue, borderRadius: R, padding: 16, gap: 4, opacity: pressed ? 0.85 : 1 })}
-        >
-          <Txt w={700} size={17} color={th.onNavy}>
-            {tx(aspiring ? UI.p_setup : UI.a_comp, lang)} →
-          </Txt>
-          <Txt size={13} color={th.onNavy}>
+        <Card style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <ProgressRing done={prog.done} total={prog.total} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt w={600} size={13} color={th.ink2}>
+                {lang === "hi" ? "आपका अगला कदम" : "Your next step"}
+              </Txt>
+              <Txt w={600} size={19}>
+                {prog.next ? tx(prog.next.title, lang) : tx(aspiring ? UI.p_setup : UI.a_comp, lang)}
+              </Txt>
+              <Txt size={13} color={th.ink2}>
+                {lang === "hi" ? `योजना: ${prog.total} में से ${prog.done} पूरे` : `Plan: ${prog.done} of ${prog.total} done`}
+              </Txt>
+            </View>
+          </View>
+          <Bar value={prog.total ? prog.done / prog.total : 0} color={th.blue} />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                tap();
+                go(aspiring ? "setup" : "compliance");
+              }}
+              style={({ pressed }) => ({ flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: th.blue, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, opacity: pressed ? 0.85 : 1 })}
+            >
+              <Txt w={600} size={15} color="#FFFFFF" numberOfLines={1}>
+                {tx(aspiring ? UI.p_setup : UI.a_comp, lang)}
+              </Txt>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.navigate("/plan")}
+              style={({ pressed }) => ({ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: th.line, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Txt w={600} size={15} color={th.blue}>
+                {tx(UI.myplan, lang)}
+              </Txt>
+            </Pressable>
+          </View>
+          <Txt size={13} color={th.ink3}>
             {tx(aspiring ? C.recoSetupSub : C.recoCompSub, lang)}
           </Txt>
-        </Pressable>
+        </Card>
         {goal > 0 ? (
           <Pressable onPress={() => { tap(); go("credit"); }} accessibilityRole="button">
             <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Txt size={24}>₹</Txt>
+              <Icon name="cash-outline" size={26} color={th.blue} />
               <View style={{ flex: 1 }}>
-                <Txt w={700} size={15}>
+                <Txt w={600} size={16}>
                   {tx(C.credFor, lang).replace("{g}", lakh(goal, lang))}
                 </Txt>
-                <Txt size={12.5} color={th.ink3}>
+                <Txt size={13} color={th.ink2}>
                   {tx(UI.a_cred, lang)} · {tx(UI.agent, lang)}
                 </Txt>
               </View>
-              <Txt size={18} color={th.ink3}>›</Txt>
+              <Icon name="chevron-forward" size={20} color={th.ink3} />
             </Card>
           </Pressable>
         ) : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
-          <Tile icon="📋" title={tx(UI.a_comp, lang)} sub={tx(UI.agent, lang)} onPress={() => go("compliance")} />
-          <Tile icon="💰" title={tx(UI.a_cred, lang)} sub={tx(UI.agent, lang)} onPress={() => go("credit")} />
-          <Tile icon="🛒" title={tx(UI.a_mkt, lang)} sub={tx(UI.agent, lang)} onPress={() => go("market")} />
-          <Tile icon="🏗" title={tx(UI.p_setup, lang)} sub={tx(UI.pack, lang)} onPress={() => go("setup")} />
-          <Tile icon="🤝" title={tx(UI.p_ref, lang)} sub={tx(UI.pack, lang)} onPress={() => go("counsellor")} />
-          <Tile icon="📎" title={tx(C.uploadTile, lang)} sub="JPEG · PNG · PDF" onPress={openUpload} />
+        <Txt size={13} color={th.ink2} w={600}>
+          {tx(UI.first, lang)}
+        </Txt>
+        <View style={{ gap: 10 }}>
+          <Tile icon="shield-checkmark-outline" title={tx(UI.a_comp, lang)} sub={tx(DESC.compliance, lang)} onPress={() => go("compliance")} />
+          <Tile icon="wallet-outline" title={tx(UI.a_cred, lang)} sub={tx(DESC.credit, lang)} onPress={() => go("credit")} />
+          <Tile icon="storefront-outline" title={tx(UI.a_mkt, lang)} sub={tx(DESC.market, lang)} onPress={() => go("market")} />
+          <Tile icon="construct-outline" title={tx(UI.p_setup, lang)} sub={tx(DESC.setup, lang)} onPress={() => go("setup")} />
+          <Tile icon="people-outline" title={tx(UI.p_ref, lang)} sub={tx(DESC.counsellor, lang)} onPress={() => go("counsellor")} />
+          <Tile icon="attach-outline" title={tx(C.uploadTile, lang)} sub={tx(DESC.upload, lang)} onPress={openUpload} />
         </View>
-        <Pressable onPress={() => router.navigate("/plan")} accessibilityRole="button">
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <ProgressRing done={prog.done} total={prog.total} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Txt w={700} size={15}>
-                {tx(UI.myplan, lang)}
-              </Txt>
-              {prog.next ? <Pill tone="info" text={`${tx(C.next, lang)}: ${tx(prog.next.title, lang)}`} /> : <Pill tone="ok" text={tx(C.allDone, lang)} />}
-            </View>
-          </Card>
-        </Pressable>
-        <Txt size={11.5} color={th.ink3} style={{ textAlign: "center" }}>
+        <Txt size={12} color={th.ink3} style={{ textAlign: "center" }}>
           {tx(C.noAi, lang)}
         </Txt>
       </ScrollView>

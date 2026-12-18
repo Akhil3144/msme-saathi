@@ -6,7 +6,7 @@ import { Header } from "@/components/Header";
 import { OfflineBanner } from "@/components/misc";
 import { MessageItem } from "@/components/chat/MessageItem";
 import { Composer } from "@/components/chat/Composer";
-import { Btn } from "@/components/ui";
+import { Btn, type IconName } from "@/components/ui";
 import { C } from "@/lib/copy";
 import { send, watchCase } from "@/lib/chat";
 import { questionFor } from "@/lib/questions";
@@ -52,7 +52,13 @@ export default function Chat() {
 
   const renderItem = useCallback(({ item }: { item: Msg }) => <MessageItem msg={item} />, []);
   const live = caseStatus === "in_progress";
-  const suggestions = profile?.stage === "aspiring" ? (["setup", "credit", "counsellor"] as const) : (["compliance", "credit", "market"] as const);
+  const vish = lang === "hi" ? "पीएम विश्वकर्मा योजना में क्या मिलता है?" : "What does PM Vishwakarma give artisans?";
+  const suggestions: { key: string; icon: IconName; label: string; q: string }[] = [
+    { key: profile?.stage === "aspiring" ? "setup" : "compliance", icon: "shield-checkmark-outline", label: lang === "hi" ? (profile?.stage === "aspiring" ? "काम शुरू करना" : "अनुपालन") : profile?.stage === "aspiring" ? "Start a business" : "Compliance", q: questionFor(profile?.stage === "aspiring" ? "setup" : "compliance", lang, profile) },
+    { key: "credit", icon: "wallet-outline", label: lang === "hi" ? "लोन" : "Loan", q: questionFor("credit", lang, profile) },
+    { key: "market", icon: "storefront-outline", label: lang === "hi" ? "बेचना" : "Selling", q: questionFor("market", lang, profile) },
+    { key: "vishwakarma", icon: "hammer-outline", label: lang === "hi" ? "पीएम विश्वकर्मा" : "PM Vishwakarma", q: vish },
+  ];
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: th.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -74,10 +80,9 @@ export default function Chat() {
       />
       {messages.length === 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}>
-          {suggestions.map((j) => {
-            const q = questionFor(j, lang, profile);
-            return <Btn key={j} kind="chip" label={q.length > 42 ? q.slice(0, 40) + "…" : q} onPress={() => send(q, "text")} />;
-          })}
+          {suggestions.map((x) => (
+            <Btn key={x.key} kind="chip" icon={x.icon} label={x.label} accessibilityHint={x.q} onPress={() => send(x.q, "text")} />
+          ))}
         </ScrollView>
       ) : null}
       <View>

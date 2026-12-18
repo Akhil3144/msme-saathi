@@ -1,48 +1,54 @@
 import { useColorScheme } from "react-native";
 
+// One accent (deep teal) for main buttons, active tab and links. Green / amber / red only for status.
+// Keys kept from v1 so every screen picks up the new palette: `blue`/`navy` now mean the accent.
 export const light = {
-  bg: "#F1F2FB",
-  bg2: "#E6E9FB",
+  bg: "#FAFAF7",
+  bg2: "#F3F4F1",
   surface: "#FFFFFF",
-  surface2: "#F6F7FC",
-  ink: "#0E1A3F",
-  ink2: "#4B5576",
-  ink3: "#8A92AD",
-  line: "#E3E6F2",
-  blue: "#2F5BEA",
-  blueSoft: "#E8EEFF",
-  green: "#16A34A",
-  greenSoft: "#E7F7ED",
-  amber: "#C27803",
-  amberSoft: "#FFF4DC",
-  red: "#C2410C",
-  redSoft: "#FFECE3",
-  navy: "#101C46",
+  surface2: "#F5F5F2",
+  ink: "#111827",
+  ink2: "#4B5563",
+  ink3: "#6B7280",
+  line: "#E5E7EB",
+  blue: "#0F766E",
+  blueSoft: "#E6F4F2",
+  green: "#15803D",
+  greenSoft: "#E8F6EC",
+  amber: "#B45309",
+  amberSoft: "#FEF3E2",
+  red: "#B91C1C",
+  redSoft: "#FDECEC",
+  navy: "#0F766E",
   onNavy: "#FFFFFF",
+  bubble: "#1F2937",
+  onBubble: "#FFFFFF",
 };
 export type Theme = typeof light;
 export const dark: Theme = {
-  bg: "#0D1124",
-  bg2: "#141A36",
-  surface: "#171D38",
-  surface2: "#1D2444",
-  ink: "#EEF1FF",
-  ink2: "#B5BCD8",
-  ink3: "#7D86A8",
-  line: "#2A3256",
-  blue: "#7B9BFF",
-  blueSoft: "#1F2B5C",
+  bg: "#0B0F14",
+  bg2: "#111720",
+  surface: "#161C25",
+  surface2: "#1C2430",
+  ink: "#F3F4F6",
+  ink2: "#C4C9D2",
+  ink3: "#9AA1AD",
+  line: "#2A323E",
+  blue: "#2DD4BF",
+  blueSoft: "#123532",
   green: "#4ADE80",
   greenSoft: "#123222",
-  amber: "#F5B544",
+  amber: "#FBBF24",
   amberSoft: "#3A2C0E",
-  red: "#FB923C",
-  redSoft: "#3B1C10",
-  navy: "#2F5BEA",
+  red: "#F87171",
+  redSoft: "#3B1414",
+  navy: "#0F766E",
   onNavy: "#FFFFFF",
+  bubble: "#374151",
+  onBubble: "#FFFFFF",
 };
 
-export const R = 14; // card radius
+export const R = 16; // card radius
 
 export function useTheme(): Theme {
   return useColorScheme() === "dark" ? dark : light;
@@ -59,4 +65,11 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 export function fontFor(text: string | undefined, lang: "hi" | "en", w: Weight = 400) {
   const hi = lang === "hi" || (text ? DEVANAGARI.test(text) : false);
   return (hi ? FONTS.hi : FONTS.en)[w];
+}
+
+/** Type scale: body 17, Hindi +1 with 1.6× line height; sizes ≥19 (titles) are used as given. */
+export function scaled(size: number, hindi: boolean) {
+  const base = size >= 19 ? size : Math.min(18, size + 3);
+  const fs = hindi && size < 19 ? base + 1 : base;
+  return { fontSize: fs, lineHeight: Math.round(fs * (hindi ? 1.6 : 1.45)) };
 }

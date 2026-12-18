@@ -2,7 +2,7 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import { Animated, Image, View } from "react-native";
 import { tx } from "@saathi/shared";
-import { Btn, Pill, SourceChip, Txt } from "../ui";
+import { Btn, Icon, Pill, Shimmer, SourceChip, Txt } from "../ui";
 import { CardView, Rating, Sub } from "../cards/Cards";
 import { kbFromJson } from "@saathi/shared";
 
@@ -12,34 +12,15 @@ import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
 import { MsgLang, updateMsg, useLang, type Msg } from "@/lib/store";
 import { R, useTheme } from "@/lib/theme";
 
-function Dots() {
-  const th = useTheme();
-  const a = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
-  useEffect(() => {
-    const loops = a.map((v, i) =>
-      Animated.loop(Animated.sequence([Animated.delay(i * 140), Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }), Animated.timing(v, { toValue: 0.3, duration: 300, useNativeDriver: true }), Animated.delay((2 - i) * 140)])),
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [a]);
-  return (
-    <View style={{ flexDirection: "row", gap: 4, paddingVertical: 4 }}>
-      {a.map((v, i) => (
-        <Animated.View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: th.ink3, opacity: v }} />
-      ))}
-    </View>
-  );
-}
-
 /** Typing / reading / preparing indicator, shown within one frame of sending. */
 function Status({ kind }: { kind: string }) {
   const th = useTheme();
   const lang = useLang();
   const label = kind === "__reading__" ? C.reading : kind === "__pack__" ? C.preparingPack : C.thinking;
   return (
-    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, paddingHorizontal: 12, paddingVertical: 8 }} accessibilityLiveRegion="polite">
-      <Dots />
-      <Txt size={12.5} color={th.ink3}>
+    <View style={{ alignSelf: "stretch", gap: 8, backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, padding: 14 }} accessibilityLiveRegion="polite">
+      <Shimmer lines={3} />
+      <Txt size={12} color={th.ink3}>
         {tx(label, lang)}
       </Txt>
     </View>
@@ -65,7 +46,7 @@ function Reveal({ text, on, id }: { text: string; on?: boolean; id: string }) {
     }, 28);
     return () => clearInterval(t);
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Txt size={14.5}>{n >= words.length ? text : words.slice(0, n).join("")}</Txt>;
+  return <Txt size={14}>{n >= words.length ? text : words.slice(0, n).join("")}</Txt>;
 }
 
 function Chip({ id, text, lang, label }: { id: string; text: string; lang: "hi" | "en"; label: string }) {
@@ -74,8 +55,8 @@ function Chip({ id, text, lang, label }: { id: string; text: string; lang: "hi" 
   useEffect(() => onSpeaking((cur) => setPlaying(cur === id)), [id]);
   return (
     <Btn kind="chip" small accessibilityLabel={label} onPress={() => (playing ? stopSpeaking() : speak(text, lang, id))}>
+      <Icon name={playing ? "stop-circle-outline" : "volume-high-outline"} size={18} color={th.blue} />
       <Txt w={600} size={12.5} color={th.blue}>
-        {playing ? "■ " : "🔊 "}
         {label}
       </Txt>
     </Btn>
@@ -117,7 +98,7 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
         {msg.image ? <Image source={{ uri: msg.image }} style={{ width: 180, height: 220, borderRadius: 12, backgroundColor: th.line }} resizeMode="cover" accessibilityLabel="Uploaded photo" /> : null}
         {msg.fileName ? (
           <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, borderRadius: 12, padding: 10 }}>
-            <Txt size={13}>📄 {msg.fileName}</Txt>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="document-outline" size={18} /><Txt size={13}>{msg.fileName}</Txt></View>
           </View>
         ) : null}
         {msg.progress != null ? (
@@ -126,12 +107,12 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
           </View>
         ) : null}
         {msg.text && !(msg.image || msg.fileName) ? (
-          <View style={{ backgroundColor: th.navy, borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 13, paddingVertical: 9 }}>
-            <Txt size={14.5} color={th.onNavy}>
+          <View style={{ backgroundColor: th.bubble, borderRadius: 18, borderBottomRightRadius: 4, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <Txt size={14} color={th.onBubble}>
               {msg.text}
             </Txt>
             {msg.alt ? (
-              <Txt size={12} color={th.onNavy} style={{ opacity: 0.7, marginTop: 2 }}>
+              <Txt size={12} color={th.onBubble} style={{ opacity: 0.7, marginTop: 2 }}>
                 {msg.alt}
               </Txt>
             ) : null}
@@ -142,9 +123,12 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
           </Txt>
         ) : null}
         {msg.channel === "voice" ? (
-          <Txt size={11} color={th.ink3}>
-            🎙 {tx(C.byVoice, lang)}
-          </Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="mic-outline" size={14} color={th.ink3} />
+            <Txt size={11} color={th.ink3}>
+              {tx(C.byVoice, lang)}
+            </Txt>
+          </View>
         ) : null}
       </View>
     );
@@ -165,7 +149,7 @@ function BotBubble({ msg }: { msg: Msg }) {
   const cards = msg.cards || [];
   return (
     <View style={{ alignSelf: "stretch", maxWidth: "100%" }}>
-      <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: isC ? th.green : th.line, borderRadius: R, borderTopLeftRadius: 4, padding: 12 }}>
+      <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: isC ? th.green : th.line, borderRadius: R, borderTopLeftRadius: 4, padding: 14 }}>
         {isC ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
             <Pill text={tx(C.counsellor, lang)} tone="ok" />
@@ -201,9 +185,12 @@ function BotBubble({ msg }: { msg: Msg }) {
           </View>
         ) : null}
         {msg.offline ? (
-          <Txt size={11} color={th.amber} style={{ marginTop: 6 }}>
-            ⚡ {tx(C.offlineAnswer, lang)}
-          </Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 }}>
+            <Icon name="cloud-offline-outline" size={15} color={th.amber} />
+            <Txt size={11} color={th.amber}>
+              {tx(C.offlineAnswer, lang)}
+            </Txt>
+          </View>
         ) : null}
         {!msg.rating ? <Listen msg={msg} /> : null}
       </View>

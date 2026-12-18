@@ -1,8 +1,8 @@
-/** 📎 upload · input · 🎙 mic · send. Mic shows listening (timer, max 30 s), transcribing and sending, with cancel. */
-import React, { useCallback, useState } from "react";
-import { Keyboard, Pressable, TextInput, View } from "react-native";
+/** Attach · input · big round mic (tap to start / stop) · send. Mic shows listening (timer, max 30 s), transcribing and sending, with cancel. */
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Keyboard, Pressable, TextInput, View } from "react-native";
 import { T as UI, tx } from "@saathi/shared";
-import { Btn, Txt } from "../ui";
+import { Btn, Icon, Txt } from "../ui";
 import { toast } from "../misc";
 import { openUpload } from "../UploadSheet";
 import { C } from "@/lib/copy";
@@ -12,7 +12,7 @@ import { useLang, useStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { tap } from "@/lib/haptics";
 
-function Round({ label, onPress, children, bg, disabled, testID }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean; testID?: string }) {
+function Round({ label, onPress, children, bg, disabled, testID, size = 44 }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean; testID?: string; size?: number }) {
   const th = useTheme();
   return (
     <Pressable
@@ -25,11 +25,11 @@ function Round({ label, onPress, children, bg, disabled, testID }: { label: stri
         tap();
         onPress();
       }}
-      android_ripple={{ color: "rgba(47,91,234,0.2)", borderless: true }}
+      android_ripple={{ color: "rgba(15,118,110,0.2)", borderless: true }}
       style={({ pressed }) => ({
-        width: 42,
-        height: 42,
-        borderRadius: 21,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: bg || th.surface2,
@@ -41,6 +41,26 @@ function Round({ label, onPress, children, bg, disabled, testID }: { label: stri
     >
       {children}
     </Pressable>
+  );
+}
+
+/** Simple animated level bars while listening. */
+function Bars() {
+  const th = useTheme();
+  const vals = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0.3))).current;
+  useEffect(() => {
+    const loops = vals.map((v, i) =>
+      Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 280 + i * 70, useNativeDriver: true }), Animated.timing(v, { toValue: 0.3, duration: 280 + i * 70, useNativeDriver: true })])),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [vals]);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 28 }}>
+      {vals.map((v, i) => (
+        <Animated.View key={i} style={{ width: 5, height: 28, borderRadius: 3, backgroundColor: th.blue, transform: [{ scaleY: v }] }} />
+      ))}
+    </View>
   );
 }
 
@@ -66,9 +86,9 @@ export function Composer() {
     const label = voice.state === "listening" ? C.listening : voice.state === "transcribing" ? C.transcribing : C.sending;
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderTopWidth: 1, borderTopColor: th.line, backgroundColor: th.surface }}>
-        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: voice.state === "listening" ? th.red : th.blue }} />
+        {voice.state === "listening" ? <Bars /> : <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: th.blue }} />}
         <View style={{ flex: 1 }}>
-          <Txt w={600} size={13.5}>
+          <Txt w={600} size={14}>
             {tx(label, lang)}
           </Txt>
           {voice.state === "listening" ? (
@@ -79,10 +99,8 @@ export function Composer() {
         </View>
         <Btn kind="ghost" small label={tx(C.cancel, lang)} onPress={voice.cancel} />
         {voice.state === "listening" ? (
-          <Round label={tx(C.stop, lang)} onPress={voice.stop} bg={th.navy}>
-            <Txt w={700} size={16} color={th.onNavy}>
-              ■
-            </Txt>
+          <Round label={tx(C.stop, lang)} onPress={voice.stop} bg={th.red} size={56}>
+            <Icon name="stop" size={24} color="#FFFFFF" />
           </Round>
         ) : null}
       </View>
@@ -96,9 +114,9 @@ export function Composer() {
           ● {tx(C.connectedCounsellor, lang)}
         </Txt>
       ) : null}
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 10 }}>
         <Round testID="composer-upload" label={tx(C.uploadTitle, lang)} onPress={openUpload}>
-          <Txt size={18}>📎</Txt>
+          <Icon name="attach-outline" size={24} color={th.ink2} />
         </Round>
         <TextInput
           testID="composer-input"
@@ -112,20 +130,16 @@ export function Composer() {
           submitBehavior="submit"
           returnKeyType="send"
           accessibilityLabel={tx(UI.ph, lang)}
-          maxFontSizeMultiplier={1.5}
-          style={{ flex: 1, minHeight: 42, maxHeight: 120, borderWidth: 1, borderColor: th.line, borderRadius: 21, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 15, color: th.ink, backgroundColor: th.surface2, fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular" }}
+          maxFontSizeMultiplier={1.4}
+          style={{ flex: 1, minHeight: 46, maxHeight: 130, borderWidth: 1, borderColor: th.line, borderRadius: 23, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: lang === "hi" ? 18 : 17, color: th.ink, backgroundColor: th.surface2, fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular" }}
         />
         {text.trim() ? (
-          <Round testID="composer-send" label="Send" onPress={submit} bg={th.blue} disabled={busy && !live}>
-            <Txt w={700} size={17} color={th.onNavy}>
-              ➤
-            </Txt>
+          <Round testID="composer-send" label="Send" onPress={submit} bg={th.blue} disabled={busy && !live} size={56}>
+            <Icon name="send" size={22} color="#FFFFFF" />
           </Round>
         ) : (
-          <Round label={tx(C.byVoice, lang)} onPress={voice.start} bg={th.navy} disabled={busy}>
-            <Txt size={18} color={th.onNavy}>
-              🎙
-            </Txt>
+          <Round testID="composer-mic" label={tx(C.byVoice, lang)} onPress={voice.start} bg={th.navy} disabled={busy} size={56}>
+            <Icon name="mic-outline" size={28} color="#FFFFFF" />
           </Round>
         )}
       </View>

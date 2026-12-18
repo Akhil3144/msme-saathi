@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-nat
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { capabilities, PERSONAS, tx, type Bi, type Lang } from "@saathi/shared";
-import { Btn, Card, Pill, Txt } from "@/components/ui";
+import { Btn, Card, Icon, Pill, Txt } from "@/components/ui";
 import { toast } from "@/components/misc";
 import { C } from "@/lib/copy";
 import { api, enqueue, ping } from "@/lib/api";
@@ -113,9 +113,10 @@ export default function Settings() {
         </Section>
 
         <Section title={tx(C.reminders, lang)}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="notifications-outline" size={22} />
             <Txt size={14} style={{ flex: 1 }}>
-              🔔 {tx(C.remindersMyLang, lang)}
+              {tx(C.remindersMyLang, lang)}
             </Txt>
             <Switch
               value={!!consent?.reminders}
@@ -162,9 +163,12 @@ export default function Settings() {
 
         <Section title={tx(C.assurance, lang)}>
           {ASSURANCE.map((a, i) => (
-            <Txt key={i} size={13.5}>
-              ✓ {tx(a, lang)}
-            </Txt>
+            <View key={i} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+              <Icon name="checkmark-circle-outline" size={20} color={th.green} />
+              <Txt size={13.5} style={{ flex: 1 }}>
+                {tx(a, lang)}
+              </Txt>
+            </View>
           ))}
           <Txt w={700} size={13.5} color={th.blue}>
             {tx(C.noAi, lang)}

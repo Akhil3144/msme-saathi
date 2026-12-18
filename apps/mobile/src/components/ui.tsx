@@ -1,9 +1,10 @@
 /** Base UI: script-aware text, pressables with instant feedback + haptics, cards, chips, pills. */
 import React, { memo } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { tx, type Bi, type SourceRef } from "@saathi/shared";
-import { fontFor, R, useTheme, type Weight } from "@/lib/theme";
+import { Ionicons } from "@expo/vector-icons";
+import { fontFor, R, scaled, useTheme, type Weight } from "@/lib/theme";
 import { useLang, useStore } from "@/lib/store";
 import { tap } from "@/lib/haptics";
 
@@ -14,12 +15,20 @@ export const Txt = memo(function Txt({ w = 400, size = 14, color, style, childre
   const th = useTheme();
   const lang = useLang();
   const str = typeof children === "string" ? children : Array.isArray(children) ? children.filter((c) => typeof c === "string").join("") : undefined;
+  const fam = fontFor(str, lang, w);
   return (
-    <Text maxFontSizeMultiplier={1.6} {...rest} style={[{ fontFamily: fontFor(str, lang, w), fontSize: size, lineHeight: Math.round(size * 1.5), color: color || th.ink }, style]}>
+    <Text maxFontSizeMultiplier={1.4} {...rest} style={[{ fontFamily: fam, ...scaled(size, fam.startsWith("Noto")), color: color || th.ink }, style]}>
       {children}
     </Text>
   );
 });
+
+export type IconName = React.ComponentProps<typeof Ionicons>["name"];
+/** Outline icon (Ionicons). Used everywhere an emoji used to stand in for an icon. */
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
+  const th = useTheme();
+  return <Ionicons name={name} size={size} color={color || th.ink2} />;
+}
 
 /** Bilingual text helper. */
 export function T({ b, ...p }: TxtProps & { b: Bi | string }) {
@@ -36,7 +45,7 @@ export function EnSub({ b }: { b: unknown }) {
   const en = String((b as Record<string, string>)[lang === "hi" ? "en" : "hi"] || "").trim();
   if (!en || en === String((b as Record<string, string>)[lang] || "").trim()) return null;
   return (
-    <Txt size={11.5} color={th.ink3} style={{ marginTop: 1 }}>
+    <Txt size={13} color={th.ink3} style={{ marginTop: 2 }}>
       {en}
     </Txt>
   );
@@ -61,9 +70,10 @@ type BtnProps = Omit<PressableProps, "style" | "children"> & {
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
   haptic?: boolean;
+  icon?: IconName;
 };
 
-export const Btn = memo(function Btn({ label, kind = "cta", small, loading, style, children, onPress, disabled, haptic = true, ...rest }: BtnProps) {
+export const Btn = memo(function Btn({ label, kind = "cta", small, loading, style, children, onPress, disabled, haptic = true, icon, ...rest }: BtnProps) {
   const th = useTheme();
   const bg = kind === "cta" ? th.navy : kind === "blue" ? th.blue : kind === "chip" ? th.surface2 : kind === "plain" ? "transparent" : th.surface;
   const fg = kind === "cta" || kind === "blue" ? th.onNavy : kind === "chip" ? th.blue : th.ink;
@@ -76,11 +86,12 @@ export const Btn = memo(function Btn({ label, kind = "cta", small, loading, styl
         if (haptic) tap();
         onPress?.(e);
       }}
-      android_ripple={{ color: "rgba(47,91,234,0.15)", borderless: false }}
+      android_ripple={{ color: "rgba(15,118,110,0.15)", borderless: false }}
       style={({ pressed }) => [
         {
           backgroundColor: bg,
           borderRadius: kind === "chip" ? 999 : 12,
+          minHeight: 44,
           paddingVertical: kind === "chip" ? 6 : small ? 9 : 13,
           paddingHorizontal: kind === "chip" ? 12 : small ? 12 : 16,
           borderWidth: kind === "ghost" || kind === "chip" ? 1 : 0,
@@ -97,6 +108,7 @@ export const Btn = memo(function Btn({ label, kind = "cta", small, loading, styl
       {...rest}
     >
       {loading ? <ActivityIndicator color={fg} size="small" /> : null}
+      {icon && !loading ? <Icon name={icon} size={small || kind === "chip" ? 18 : 20} color={fg} /> : null}
       {children ?? (label ? <Txt w={600} size={small || kind === "chip" ? 13 : 15} color={fg} style={{ textAlign: "center" }}>{label}</Txt> : null)}
     </Pressable>
   );
@@ -104,7 +116,7 @@ export const Btn = memo(function Btn({ label, kind = "cta", small, loading, styl
 
 export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const th = useTheme();
-  return <View style={[{ backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, padding: 14 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: th.surface, borderColor: th.line, borderWidth: 1, borderRadius: R, padding: 16 }, style]}>{children}</View>;
 }
 
 export function Pill({ text, tone = "ok" }: { text: string; tone?: "ok" | "warn" | "block" | "info" }) {
@@ -123,6 +135,7 @@ export function Pill({ text, tone = "ok" }: { text: string; tone?: "ok" | "warn"
 /** Dated source chip (V5): tapping opens the official-source sheet. */
 export const SourceChip = memo(function SourceChip({ src }: { src: SourceRef }) {
   const th = useTheme();
+  const lang = useLang();
   return (
     <Pressable
       accessibilityRole="link"
@@ -131,10 +144,12 @@ export const SourceChip = memo(function SourceChip({ src }: { src: SourceRef }) 
         tap();
         router.push({ pathname: "/source/[id]", params: { id: src.id } });
       }}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, borderWidth: 1, borderColor: th.line, backgroundColor: th.surface2, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, marginTop: 6, marginRight: 6, opacity: pressed ? 0.7 : 1 })}
+      hitSlop={10}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, minHeight: 32, marginTop: 6, marginRight: 12, opacity: pressed ? 0.6 : 1 })}
     >
-      <Txt size={11.5} w={500} color={th.blue}>
-        ▤ {src.source} · {src.version} · {src.verifiedOn}
+      <Icon name="document-text-outline" size={15} color={th.blue} />
+      <Txt size={12} w={500} color={th.blue} style={{ textDecorationLine: "underline" }}>
+        {lang === "hi" ? "स्रोत" : "Source"}: {src.source}
       </Txt>
     </Pressable>
   );
@@ -156,6 +171,24 @@ export function Bar({ value, color }: { value: number; color?: string }) {
   return (
     <View style={{ height: 6, borderRadius: 9, backgroundColor: th.line, overflow: "hidden", flex: 1 }}>
       <View style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, height: "100%", backgroundColor: color || th.green }} />
+    </View>
+  );
+}
+
+/** Shimmer placeholder lines (loading state instead of dots). */
+export function Shimmer({ lines = 3 }: { lines?: number }) {
+  const th = useTheme();
+  const v = React.useRef(new Animated.Value(0.35)).current;
+  React.useEffect(() => {
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 650, useNativeDriver: true }), Animated.timing(v, { toValue: 0.35, duration: 650, useNativeDriver: true })]));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  return (
+    <View accessibilityLabel="Loading" style={{ gap: 8, paddingVertical: 4, minWidth: 200 }}>
+      {Array.from({ length: lines }).map((_, i) => (
+        <Animated.View key={i} style={{ height: 12, borderRadius: 6, backgroundColor: th.line, opacity: v, width: i === lines - 1 ? "60%" : "100%" }} />
+      ))}
     </View>
   );
 }

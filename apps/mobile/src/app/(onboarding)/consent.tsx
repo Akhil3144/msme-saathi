@@ -4,7 +4,7 @@ import { ScrollView, Switch, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T as UI, tx } from "@saathi/shared";
-import { Btn, Card, Txt } from "@/components/ui";
+import { Btn, Card, Icon, Txt } from "@/components/ui";
 import { C } from "@/lib/copy";
 import { enqueue } from "@/lib/api";
 import { ensurePermission } from "@/lib/notify";
@@ -48,8 +48,9 @@ export default function Consent() {
         {row(tx(UI.collect, lang), tx(UI.collectX, lang))}
         {row(tx(UI.why, lang), tx(UI.whyX, lang))}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Icon name="notifications-outline" size={22} />
           <Txt w={600} size={14} style={{ flex: 1 }}>
-            🔔 {tx(C.remindersMyLang, lang)}
+            {tx(C.remindersMyLang, lang)}
           </Txt>
           <Switch value={reminders} onValueChange={setReminders} accessibilityLabel={tx(C.remindersMyLang, lang)} trackColor={{ true: th.blue, false: th.line }} thumbColor="#fff" />
         </View>

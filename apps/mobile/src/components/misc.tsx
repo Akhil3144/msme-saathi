@@ -4,7 +4,7 @@ import { router, type ErrorBoundaryProps } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tx } from "@saathi/shared";
-import { Btn, Txt } from "./ui";
+import { Btn, Icon, Txt } from "./ui";
 import { C } from "@/lib/copy";
 import { get, useLang, useStore } from "@/lib/store";
 import { ping } from "@/lib/api";
@@ -40,9 +40,10 @@ export function OfflineBanner() {
   }, [online]);
   if (online) return null;
   return (
-    <Pressable onPress={() => ping()} style={{ backgroundColor: th.amberSoft, paddingVertical: 7, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: th.line }} accessibilityRole="alert">
-      <Txt size={12.5} color={th.ink}>
-        ⚡ {tx(C.offline, lang)}
+    <Pressable onPress={() => ping()} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, backgroundColor: th.amberSoft, paddingVertical: 7, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: th.line }} accessibilityRole="alert">
+      <Icon name="cloud-offline-outline" size={20} color={th.amber} />
+      <Txt size={12.5} color={th.ink} style={{ flex: 1 }}>
+        {tx(C.offline, lang)}
       </Txt>
     </Pressable>
   );

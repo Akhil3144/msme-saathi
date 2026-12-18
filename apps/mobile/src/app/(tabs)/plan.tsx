@@ -5,7 +5,7 @@ import { T as UI, planProgress, tx, type PlanItem } from "@saathi/shared";
 import { Header } from "@/components/Header";
 import { OfflineBanner, ProgressRing, toast } from "@/components/misc";
 import { openUpload } from "@/components/UploadSheet";
-import { Btn, Card, Txt } from "@/components/ui";
+import { Btn, Card, Icon, Txt, type IconName } from "@/components/ui";
 import { C } from "@/lib/copy";
 import { askInChat, downloadPack, openCashflowForm, planNow } from "@/lib/chat";
 import { track } from "@/lib/api";
@@ -64,7 +64,7 @@ export default function Plan() {
     else toast(lang === "hi" ? "सूचना की अनुमति बंद है" : "Notifications are turned off");
   };
 
-  const icon = (st: PlanItem["status"]) => (st === "done" ? ["✓", th.green, th.greenSoft] : st === "progress" ? ["◐", th.amber, th.amberSoft] : st === "next" ? ["→", th.blue, th.blueSoft] : ["○", th.ink3, th.surface2]);
+  const icon = (st: PlanItem["status"]): [IconName, string, string] => (st === "done" ? ["checkmark", th.green, th.greenSoft] : st === "progress" ? ["time-outline", th.amber, th.amberSoft] : st === "next" ? ["arrow-forward", th.blue, th.blueSoft] : ["ellipse-outline", th.ink3, th.surface2]);
 
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
@@ -74,7 +74,7 @@ export default function Plan() {
         <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <ProgressRing done={prog.done} total={prog.total} size={72} />
           <View style={{ flex: 1 }}>
-            <Txt w={700} size={17}>
+            <Txt w={700} size={26}>
               {tx(UI.myplan, lang)}
             </Txt>
             <Txt size={12.5} color={th.ink3}>
@@ -97,10 +97,8 @@ export default function Plan() {
                 accessibilityRole={tappable ? "button" : undefined}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: th.line, opacity: pressed ? 0.7 : 1 })}
               >
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
-                  <Txt w={700} size={13} color={fg} style={{ lineHeight: 17 }}>
-                    {g}
-                  </Txt>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name={g} size={17} color={fg} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Txt w={it.status === "next" ? 700 : 500} size={14} color={it.status === "done" ? th.ink3 : th.ink}>
@@ -119,7 +117,7 @@ export default function Plan() {
             );
           })}
         </Card>
-        <Btn kind="ghost" label={tx(C.sendReminder, lang)} onPress={remind} />
+        <Btn kind="ghost" icon="notifications-outline" label={tx(C.sendReminder, lang)} onPress={remind} />
       </ScrollView>
     </View>
   );

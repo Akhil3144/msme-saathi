@@ -1,4 +1,4 @@
-/** 📎 sheet: camera · gallery · PDF. Opened from the composer, the credit checklist and the home tile. */
+/** Upload sheet: camera · gallery · PDF. Opened from the composer, the credit checklist and the home tile. */
 import React, { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { router } from "expo-router";
@@ -51,9 +51,9 @@ export function UploadHost() {
       }}
       title={tx(C.uploadTitle, lang) + (expect ? ` · ${tx(DOCS[expect], lang)}` : "")}
     >
-      <Btn kind="ghost" label={"📷  " + tx(C.camera, lang)} onPress={() => choose("camera")} />
-      <Btn kind="ghost" label={"🖼  " + tx(C.gallery, lang)} onPress={() => choose("gallery")} />
-      <Btn kind="ghost" label={"📄  " + tx(C.pdf, lang)} onPress={() => choose("pdf")} />
+      <Btn kind="ghost" icon="camera-outline" label={tx(C.camera, lang)} onPress={() => choose("camera")} />
+      <Btn kind="ghost" icon="images-outline" label={tx(C.gallery, lang)} onPress={() => choose("gallery")} />
+      <Btn kind="ghost" icon="document-outline" label={tx(C.pdf, lang)} onPress={() => choose("pdf")} />
       <Txt size={12} color={th.ink3}>
         {tx(C.fullNumbers, lang)}
       </Txt>

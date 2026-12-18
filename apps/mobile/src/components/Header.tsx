@@ -1,11 +1,11 @@
-/** Orb + "MSME Saathi" + agent subtitle + EN/हि toggle. Long-press the orb for presenter tools. */
+/** Orb + "MSME Saathi" + agent subtitle + हिंदी | English segmented control. Long-press the orb for presenter tools. */
 import React from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tx } from "@saathi/shared";
 import { Orb } from "./Orb";
-import { Txt } from "./ui";
+import { Icon, Txt } from "./ui";
 import { C } from "@/lib/copy";
 import { set, useLang } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
@@ -31,26 +31,36 @@ export function Header({ sub, settings = true }: { sub?: string; settings?: bool
         <Orb size={32} />
       </Pressable>
       <View style={{ flex: 1 }}>
-        <Txt w={700} size={15.5}>
+        <Txt w={700} size={16}>
           MSME Saathi
         </Txt>
         <Txt size={12} color={th.ink3} numberOfLines={1}>
           {sub || tx(C.tagline, lang)}
         </Txt>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={lang === "hi" ? "Switch to English" : "हिन्दी में बदलें"}
-        onPress={() => {
-          tap();
-          set({ lang: lang === "hi" ? "en" : "hi" });
-        }}
-        style={({ pressed }) => ({ borderWidth: 1, borderColor: th.line, backgroundColor: th.surface2, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}
-      >
-        <Txt w={700} size={13}>
-          {lang === "hi" ? "EN" : "हि"}
-        </Txt>
-      </Pressable>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderWidth: 1, borderColor: th.line, backgroundColor: th.surface2, borderRadius: 10, padding: 2 }}>
+        {(["hi", "en"] as const).map((l) => {
+          const on = lang === l;
+          return (
+            <Pressable
+              key={l}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={l === "hi" ? "हिंदी" : "English"}
+              onPress={() => {
+                if (on) return;
+                tap();
+                set({ lang: l });
+              }}
+              style={({ pressed }) => ({ minHeight: 36, justifyContent: "center", paddingHorizontal: 9, borderRadius: 8, backgroundColor: on ? th.blue : "transparent", opacity: pressed ? 0.7 : 1 })}
+            >
+              <Txt w={600} size={11} color={on ? "#FFFFFF" : th.ink2}>
+                {l === "hi" ? "हिंदी" : "English"}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
       {settings ? (
         <Pressable
           accessibilityRole="button"
@@ -60,11 +70,9 @@ export function Header({ sub, settings = true }: { sub?: string; settings?: bool
             tap();
             router.push("/settings");
           }}
-          style={({ pressed }) => ({ paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
         >
-          <Txt size={20} color={th.ink2}>
-            ⚙︎
-          </Txt>
+          <Icon name="settings-outline" size={24} color={th.ink2} />
         </Pressable>
       ) : null}
     </View>

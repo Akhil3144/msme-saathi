@@ -6,6 +6,7 @@ import { Bar, BiTxt, Btn, EnSub, Note, Pill, SourceChip, Txt, s } from "../ui";
 export { EnSub as Sub } from "../ui";
 import { toast } from "../misc";
 import { C } from "@/lib/copy";
+import { Ionicons } from "@expo/vector-icons";
 import { downloadPack, openCase, openCashflowForm, rate, submitCashflow, tagDocument } from "@/lib/chat";
 import { get, set, updateMsg, useLang, useStore, type Msg } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
@@ -25,11 +26,19 @@ const Num = ({ n }: { n: number }) => {
 const Status = ({ ok }: { ok: boolean }) => {
   const th = useTheme();
   return (
-    <View style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: ok ? th.greenSoft : th.amberSoft, alignItems: "center", justifyContent: "center", marginTop: 1 }}>
-      <Txt w={700} size={12} color={ok ? th.green : th.amber} style={{ lineHeight: 16 }}>
-        {ok ? "✓" : "!"}
-      </Txt>
+    <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: ok ? th.greenSoft : th.amberSoft, alignItems: "center", justifyContent: "center", marginTop: 1 }}>
+      <Ionicons name={ok ? "checkmark" : "alert"} size={16} color={ok ? th.green : th.amber} />
     </View>
+  );
+};
+
+/** One bold headline line at the top of an answer card (e.g. "3 of 5 documents ready"). */
+const Headline = ({ hi, en }: { hi: string; en: string }) => {
+  const lang = useLang();
+  return (
+    <Txt w={600} size={19} style={{ marginBottom: 6 }} accessibilityRole="header">
+      {lang === "hi" ? hi : en}
+    </Txt>
   );
 };
 
@@ -43,6 +52,7 @@ function Compliance({ c }: { c: Extract<Card, { type: "compliance" }> }) {
   const lang = useLang();
   return (
     <View>
+      <Headline hi={`${c.items.length} चीज़ें जो आप पर लागू हैं`} en={`${c.items.length} things that apply to you`} />
       <BiTxt b={c.intro} size={12.5} color={th.ink2} style={{ marginBottom: 4 }} />
       {c.items.map((it, i) => (
         <View key={i}>
@@ -74,7 +84,8 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
   const [packing, setPacking] = useState(false);
   return (
     <View>
-      <BiTxt b={C.creditTitle} w={700} size={15} />
+      <Headline hi={`${list.length} में से ${done} दस्तावेज़ तैयार`} en={`${done} of ${list.length} documents ready`} />
+      <BiTxt b={C.creditTitle} w={600} size={14} color={th.ink2} />
       <Txt size={12.5} color={th.ink3}>
         {tx(C.forWc, lang).replace("{g}", lakh(c.goal, lang))}
       </Txt>
@@ -100,6 +111,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
                     <Btn
                       kind="ghost"
                       small
+                      icon="cloud-upload-outline"
                       label={tx(C.upload, lang)}
                       onPress={() => {
                         set({ expectDoc: d.key as DocKey });
@@ -132,6 +144,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
         <SourceChip src={c.cgtmse.src} />
       </View>
       <Btn
+        icon="download-outline"
         label={tx(packing ? C.preparingPack : C.downloadPack, lang)}
         loading={packing}
         small
@@ -152,7 +165,8 @@ function Market({ c }: { c: Extract<Card, { type: "market" }> }) {
   const lang = useLang();
   return (
     <View>
-      <BiTxt b={C.marketTitle} w={700} size={15} />
+      <Headline hi={`बेचने के ${c.channels.length} रास्ते`} en={`${c.channels.length} ways to sell`} />
+      <BiTxt b={C.marketTitle} w={600} size={14} color={th.ink2} />
       {c.channels.map((ch, i) => (
         <View key={i} style={{ borderWidth: 1, borderColor: th.line, borderRadius: 12, padding: 10, marginTop: 8 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
@@ -179,6 +193,7 @@ function Setup({ c }: { c: Extract<Card, { type: "setup" }> }) {
   const lang = useLang();
   return (
     <View>
+      <Headline hi={`शुरू करने के ${c.steps.length} कदम`} en={`${c.steps.length} steps to start`} />
       <Txt size={12} color={th.ink3}>
         {tx(C.guidedPack, lang)}
       </Txt>
@@ -278,10 +293,12 @@ function DocResult({ c }: { c: Extract<Card, { type: "doc_result" }> }) {
   const lang = useLang();
   return (
     <View style={{ gap: 4 }}>
-      <Txt size={14} w={c.ok ? 600 : 400} color={c.ok ? th.green : th.ink}>
-        {c.ok ? "✓ " : "⚠︎ "}
-        {tx(c.text, lang)}
-      </Txt>
+      <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
+        <Ionicons name={c.ok ? "checkmark-circle-outline" : "warning-outline"} size={22} color={c.ok ? th.green : th.amber} />
+        <Txt size={14} w={c.ok ? 600 : 400} color={c.ok ? th.green : th.ink} style={{ flex: 1 }}>
+          {tx(c.text, lang)}
+        </Txt>
+      </View>
       <EnSub b={c.text} />
       {c.details.length ? (
         <Txt size={12.5} color={th.ink2}>
