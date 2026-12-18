@@ -2,7 +2,7 @@
  * App state: a tiny external store (useSyncExternalStore + selectors) so a new chat message re-renders only what
  * reads it. Persisted to AsyncStorage (debounced); the session token lives in SecureStore.
  */
-import { useSyncExternalStore, useRef } from "react";
+import { createContext, useContext, useSyncExternalStore, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
@@ -20,6 +20,8 @@ export interface Msg {
   cards?: Card[];
   sources?: SourceRef[];
   spoken?: string;
+  /** Language of the question this answer belongs to: the answer renders in it, with the other language below. */
+  lang?: Lang;
   /** Answer text in both languages for the 🔊 हिंदी / 🔊 English chips. */
   spokenBi?: { hi: string; en: string };
   /** User bubble: the same question in the other language (small grey line). */
@@ -201,7 +203,13 @@ export function useStore<T>(sel: (s: State) => T): T {
   );
 }
 
-export const useLang = () => useStore((s) => s.lang);
+/** A message renders in its own language (the question's), not the app setting. */
+export const MsgLang = createContext<Lang | null>(null);
+export const useLang = (): Lang => {
+  const o = useContext(MsgLang);
+  const l = useStore((s) => s.lang);
+  return o ?? l;
+};
 
 let n = 0;
 export const uid = (p = "m") => `${p}_${Date.now().toString(36)}_${(n++).toString(36)}`;

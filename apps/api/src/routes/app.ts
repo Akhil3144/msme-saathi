@@ -6,7 +6,7 @@ import { answer } from "../pipeline";
 import { getSTT, getTTS } from "../providers/speech";
 import { getOCRChain } from "../providers/ocr";
 import { renderPack, packFilename } from "../pdf/pack";
-import { hasArabic, hasDevanagari, looksHinglish, toDevanagari, translate } from "../server/translate";
+import { detectLang, translate } from "../server/translate";
 import { encryptToDisk } from "../server/crypto";
 import { applyReading, CHECKLIST_TYPES } from "../server/documents";
 import { audit, logEvent } from "../server/events";
@@ -129,12 +129,22 @@ export default async function appRoutes(app: FastifyInstance) {
         tags: ["app"],
         summary: "Ask Saathi. Runs the guardrail pipeline; returns cards, KB-sourced chips, decision, confidence, trace",
         security: sessionAuth,
-        body: { type: "object", required: ["q"], properties: { q: { type: "string", minLength: 1, maxLength: 2000 }, q_hi: { type: "string", maxLength: 2000 }, q_en: { type: "string", maxLength: 2000 }, lang: S.lang, channel: { type: "string", enum: ["text", "voice"] } } },
+        body: { type: "object", required: ["q"], properties: { q: { type: "string", minLength: 1, maxLength: 2000 }, q_hi: { type: "string", maxLength: 2000 }, q_en: { type: "string", maxLength: 2000 }, spoken_lang: S.lang, lang: S.lang, channel: { type: "string", enum: ["text", "voice"] } } },
       },
     },
     async (req) => {
-      const b = req.body as { q: string; q_hi?: string; q_en?: string; lang?: Lang; channel?: "text" | "voice" };
-      return answer(req.sessionId!, b.q, langOf(b.lang), b.channel === "voice" ? "voice" : "text", { q_hi: b.q_hi, q_en: b.q_en });
+      const b = req.body as { q: string; q_hi?: string; q_en?: string; spoken_lang?: Lang; lang?: Lang; channel?: "text" | "voice" };
+      return answer(req.sessionId!, b.q, langOf(b.lang), b.channel === "voice" ? "voice" : "text", { q_hi: b.q_hi, q_en: b.q_en, spoken_lang: b.spoken_lang === "hi" || b.spoken_lang === "en" ? b.spoken_lang : undefined });
+    },
+  );
+
+  /* ---------- translation (counsellor messages, other-language lines) ---------- */
+  app.post(
+    "/translate",
+    { preHandler: [requireSession, rateLimit(60)], schema: { tags: ["app"], summary: "Translate a short text to hi or en (LLM, cached). text is null when unavailable (e.g. rate limit)", security: sessionAuth, body: { type: "object", required: ["text", "to"], properties: { text: { type: "string", maxLength: 2000 }, to: S.lang } } } },
+    async (req) => {
+      const b = req.body as { text: string; to: Lang };
+      return { text: await translate(b.text, b.to === "en" ? "en" : "hi"), to: b.to };
     },
   );
 
@@ -151,19 +161,16 @@ export default async function appRoutes(app: FastifyInstance) {
       const buf = await f.toBuffer();
       const t0 = Date.now();
       try {
-        let text = (await stt.transcribe(buf, f.mimetype, lang)).trim();
-        let script = "as transcribed";
-        // Hindi that came back in Urdu script or Latin letters → Devanagari (one LLM call; skipped if unavailable).
-        if (text && (hasArabic(text) || (lang === "hi" && looksHinglish(text)))) {
-          const dev = await toDevanagari(text);
-          if (dev) {
-            text = dev;
-            script = "converted to Devanagari";
-          }
-        }
-        const [text_hi, text_en] = await Promise.all([translate(text, "hi"), translate(text, "en")]);
-        await audit({ sessionId: req.sessionId!, action: "stt", step: stt.provider, result: `${Math.round(buf.length / 1024)} KB → ${text.length} chars (${script}) in ${Date.now() - t0} ms` });
-        return { text, text_hi: text_hi || (hasDevanagari(text) ? text : null), text_en: text_en || (!hasDevanagari(text) ? text : null), lang, provider: stt.provider, model: lang === "hi" ? "whisper-large-v3" : stt.model, latency_ms: Date.now() - t0 };
+        const raw = (await stt.transcribe(buf, f.mimetype, lang)).trim();
+        // Whisper auto-detects; then decide the spoken language from the transcript (one LLM call at most).
+        const d = await detectLang(raw);
+        const text = d.text;
+        const other = d.lang === "hi" ? "en" : "hi";
+        const tr = text ? await translate(text, other) : "";
+        const text_hi = d.lang === "hi" ? text : tr || null;
+        const text_en = d.lang === "en" ? text : tr || null;
+        await audit({ sessionId: req.sessionId!, action: "stt", step: stt.provider, result: `${Math.round(buf.length / 1024)} KB → ${text.length} chars · ${d.lang} (${d.how}) in ${Date.now() - t0} ms` });
+        return { text, spoken_lang: d.lang, text_hi, text_en, raw, app_lang: lang, provider: stt.provider, model: stt.model, latency_ms: Date.now() - t0 };
       } catch (e) {
         req.log.warn({ err: e }, "stt failed");
         return reply.code(502).send({ error: "stt_failed", message: "Couldn’t understand the audio. Please try again or type." });

@@ -10,7 +10,7 @@ import {
   derivePlan,
   handle,
   kbFromJson,
-  replyLang,
+  detectLangLocal,
   srcRef,
   tx,
   type Card,
@@ -70,11 +70,9 @@ export async function rate(msgId: string, journey: string, value: number) {
 }
 
 /** Send a user message (typed, spoken or tapped). */
-export async function send(q: string, channel: "text" | "voice" = "text", given: { q_hi?: string; q_en?: string } = {}) {
+export async function send(q: string, channel: "text" | "voice" = "text", given: { q_hi?: string; q_en?: string; spoken_lang?: Lang } = {}) {
   q = q.trim();
   if (!q) return;
-  // Reply language (shared rule): a Devanagari question switches the app to Hindi so cards and speech match.
-  if (replyLang(q, get().lang, channel) !== get().lang) set({ lang: replyLang(q, get().lang, channel) });
   const s = get();
   set({ lastVoice: channel === "voice" });
 
@@ -92,35 +90,29 @@ export async function send(q: string, channel: "text" | "voice" = "text", given:
   }
   if (s.busy) return;
 
-  const isHiQ = /[\u0900-\u097F]/.test(q);
+  const qLang: Lang = given.spoken_lang || detectLangLocal(q);
+  const isHiQ = qLang === "hi";
   const altNow = (isHiQ ? given.q_en : given.q_hi) || undefined;
   const userId = addMsg({ role: "user", text: q, channel, alt: altNow && altNow !== q ? altNow : undefined });
   const typingId = addMsg({ role: "system", text: "__typing__" });
   set({ busy: true });
-  let spoken = "";
-  let replyIn: Lang = replyLang(q, L(), channel);
   try {
     await flushQueue();
     await ensureSession();
-    const r = await api<ChatResponse>("/v1/chat", { body: { q, q_hi: given.q_hi, q_en: given.q_en, lang: L(), channel }, timeout: 20_000 });
+    const r = await api<ChatResponse>("/v1/chat", { body: { q, q_hi: given.q_hi, q_en: given.q_en, spoken_lang: given.spoken_lang, lang: L(), channel }, timeout: 20_000 });
     const alt = r.user_text ? (isHiQ ? r.user_text.en : r.user_text.hi) : "";
     if (alt && alt !== q) updateMsg(userId, { alt });
     removeMsg(typingId);
-    spoken = r.spoken;
-    if (r.lang) replyIn = r.lang;
     const bi = r.spoken_bi && (r.spoken_bi.hi || r.spoken_bi.en) ? r.spoken_bi : undefined;
-    addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, spokenBi: bi, reveal: true });
-    if (bi?.[L()]) spoken = bi[L()];
+    addMsg({ role: "bot", cards: r.cards, sources: r.sources, spoken: r.spoken, spokenBi: bi, lang: r.lang || qLang, reveal: true });
     set((x) => ({ docs: { ...x.docs, ...r.docs }, flags: { ...x.flags, ...flagsFromCards(r.cards) }, ...(r.case_id ? { caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" } : {}) }));
     afterCards(r.cards);
   } catch (e) {
     removeMsg(typingId);
-    spoken = answerLocally(q, channel, e);
+    answerLocally(q, channel, e);
   } finally {
     set({ busy: false });
   }
-  // Voice questions auto-play in the app's current language (falls back to the reply language).
-  if (channel === "voice" && spoken) speak(spoken, /[\u0900-\u097F]/.test(spoken) ? "hi" : replyIn, "last");
 }
 
 /** Offline / server failure: run the rules pipeline on the phone. */
@@ -129,7 +121,7 @@ function answerLocally(q: string, channel: "text" | "voice", _e: unknown): strin
   const profile = s.profile || { name: "", stage: "existing", sector: "retail", district: "", udyam: "no", turn: "lt20", goal: "500000" };
   // handle() is async but with llm=null it resolves synchronously enough; we still await via then.
   let spoken = "";
-  const lang = replyLang(q, s.lang, channel);
+  const lang = detectLangLocal(q);
   handle({ q, lang, channel, profile, docs: s.docs }, { kb, llm: null }).then((r) => {
     if (r.action === "create_case") {
       enqueue({ kind: "case", question: q, lang: s.lang });
@@ -137,11 +129,9 @@ function answerLocally(q: string, channel: "text" | "voice", _e: unknown): strin
       return;
     }
     const sources = r.kbIds.filter((k) => kb[k]).map((k) => srcRef(kb, k));
-    addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, spokenBi: r.spokenBi || undefined, offline: true, reveal: true });
+    addMsg({ role: "bot", cards: r.cards, sources, spoken: r.spoken, spokenBi: r.spokenBi || undefined, lang, offline: true, reveal: true });
     set((x) => ({ flags: { ...x.flags, ...flagsFromCards(r.cards) } }));
     afterCards(r.cards);
-    // Voice questions auto-play in the app's current language.
-    if (channel === "voice") speak(r.spokenBi?.[get().lang] || r.spoken, get().lang, "last");
   });
   return spoken;
 }
@@ -192,8 +182,14 @@ function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?
   if (s.seenCaseMsgs.includes(m.id)) return;
   set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
   if (m.sender !== "counsellor") return;
-  addMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text });
-  if (s.lastVoice) speak(m.text, s.lang, "counsellor");
+  const hiText = /[\u0900-\u097F]/.test(m.text);
+  const id = addMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text, lang: hiText ? "hi" : "en", spokenBi: hiText ? { hi: m.text, en: "" } : { hi: "", en: m.text } });
+  // Other language for the second line and the second 🔊 chip; skipped silently if unavailable.
+  api<{ text: string | null }>("/v1/translate", { body: { text: m.text, to: hiText ? "en" : "hi" }, timeout: 10_000 })
+    .then((tr) => {
+      if (tr.text && tr.text !== m.text) updateMsg(id, { alt: tr.text, spokenBi: hiText ? { hi: m.text, en: tr.text } : { hi: tr.text, en: m.text } });
+    })
+    .catch(() => {});
 }
 
 let watching: { id: string; stop: () => void } | null = null;
@@ -304,7 +300,6 @@ export async function uploadDocument(f: PickedFile) {
       success();
       set((x) => ({ flags: { ...x.flags, credit: true } }));
     }
-    if (get().lastVoice) speak(spoken, L(), "last");
   } catch (e) {
     removeMsg(typing);
     updateMsg(bubble, { progress: undefined });

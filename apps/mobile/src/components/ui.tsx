@@ -27,14 +27,14 @@ export function T({ b, ...p }: TxtProps & { b: Bi | string }) {
   return <Txt {...p}>{tx(b, lang)}</Txt>;
 }
 
-/** Small grey English line from the same Bi object, shown when the app is in Hindi (demo style). */
+/** Small grey line in the other language, from the same Bi object (Hindi main → English below, and vice versa). */
 export function EnSub({ b }: { b: unknown }) {
   const th = useTheme();
   const lang = useLang();
   const on = useStore((x) => x.subEnglish);
-  if (lang !== "hi" || !on || !b || typeof b !== "object" || !("en" in (b as object))) return null;
-  const en = String((b as { en: string }).en || "").trim();
-  if (!en) return null;
+  if (!on || !b || typeof b !== "object" || !("en" in (b as object))) return null;
+  const en = String((b as Record<string, string>)[lang === "hi" ? "en" : "hi"] || "").trim();
+  if (!en || en === String((b as Record<string, string>)[lang] || "").trim()) return null;
   return (
     <Txt size={11.5} color={th.ink3} style={{ marginTop: 1 }}>
       {en}

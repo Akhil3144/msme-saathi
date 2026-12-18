@@ -22,8 +22,8 @@ import {
   type Lang,
   type SourceRef,
 } from "@saathi/shared";
-import { replyLang, type Bi } from "@saathi/shared";
-import { translate } from "../server/translate";
+import { type Bi } from "@saathi/shared";
+import { detectLang, translate } from "../server/translate";
 
 export { CONFIDENCE_GATE };
 
@@ -59,8 +59,11 @@ export interface ChatResult {
   };
 }
 
-export async function answer(sessionId: string, q: string, uiLang: Lang, channel: Channel, given: { q_hi?: string; q_en?: string } = {}): Promise<ChatResult> {
-  const lang = replyLang(q, uiLang, channel);
+export async function answer(sessionId: string, q: string, uiLang: Lang, channel: Channel, given: { q_hi?: string; q_en?: string; spoken_lang?: Lang } = {}): Promise<ChatResult> {
+  // Answer language follows the question's language (from /v1/stt, or detected here), never the app setting.
+  const det = given.spoken_lang ? null : await detectLang(q);
+  const lang: Lang = given.spoken_lang || det!.lang;
+  void uiLang;
   const t0 = Date.now();
   const kb = kbFromJson();
   const s = await getSession(sessionId);
@@ -72,7 +75,8 @@ export async function answer(sessionId: string, q: string, uiLang: Lang, channel
   await logEvent({ type: "query", sessionId, lang, channel });
 
   // The question's other-language side runs in parallel with the pipeline (never blocks or fails the answer).
-  const userTextP = bothSides(q, given.q_hi, given.q_en);
+  // Typed Hinglish: the Devanagari form is the Hindi side of the question.
+  const userTextP = bothSides(q, given.q_hi || (det && det.lang === "hi" && det.text !== q ? det.text : undefined), given.q_en);
   const r = await handle({ q, lang, channel, profile, docs }, { kb, llm, translate });
   let cards = r.cards;
   let caseId: string | null = null;
@@ -159,7 +163,7 @@ export async function answer(sessionId: string, q: string, uiLang: Lang, channel
 
 /** The question in both languages; uses what the app already has (e.g. from /v1/stt) and translates the rest. */
 async function bothSides(q: string, qHi?: string, qEn?: string): Promise<Bi> {
-  const isHi = /[\u0900-\u097F]/.test(q);
+  const isHi = /[\u0900-\u097F]/.test(q) || !!(qHi && !qEn);
   const hi = qHi || (isHi ? q : "");
   const en = qEn || (!isHi ? q : "");
   const [h, e] = await Promise.all([hi ? hi : translate(q, "hi"), en ? en : translate(q, "en")]);

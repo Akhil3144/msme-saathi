@@ -27,9 +27,20 @@ export function inr(n: number): string {
   return "₹" + Math.round(n).toLocaleString("en-IN");
 }
 
-/** Reply language: a Devanagari question → Hindi; voice while the app is in Hindi → Hindi; otherwise the app language. */
-export function replyLang(q: string, uiLang: Lang, channel?: string): Lang {
-  if (/[\u0900-\u097F]/.test(q)) return "hi";
-  if (channel === "voice" && uiLang === "hi") return "hi";
-  return uiLang;
+const HINGLISH_WORDS = /\b(hai|hain|mujhe|mera|meri|mere|kya|kaise|kaun|chahiye|nahi|nahin|karna|karni|lena|leni|kitna|kitni|kahan|se|ka|ki|ke|ko|aur|bhi|hoga|milega|batao|bataiye|dukaan|paisa|paise)\b/gi;
+/** Hindi written in Latin letters (Hinglish), e.g. "mujhe loan chahiye" (heuristic; the server confirms with the LLM). */
+export function looksHinglish(text: string): boolean {
+  if (/[\u0900-\u097F]/.test(text)) return false;
+  return (text.match(HINGLISH_WORDS) || []).length >= 2;
+}
+
+/** Question language without an LLM: Devanagari/Urdu script or Hinglish → hi, otherwise en. */
+export function detectLangLocal(q: string): Lang {
+  if (/[\u0900-\u097F\u0600-\u06FF]/.test(q) || looksHinglish(q)) return "hi";
+  return "en";
+}
+
+/** Reply language follows the question's language (not the app setting). Kept for older call sites. */
+export function replyLang(q: string, _uiLang?: Lang, _channel?: string): Lang {
+  return detectLangLocal(q);
 }

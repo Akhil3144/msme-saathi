@@ -106,7 +106,7 @@ export default function Settings() {
           </View>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Txt size={14} style={{ flex: 1 }}>
-              {lang === "hi" ? "हिन्दी के नीचे अंग्रेज़ी पंक्ति" : "English line under Hindi"}
+              {lang === "hi" ? "नीचे दूसरी भाषा की पंक्ति" : "Second-language line below"}
             </Txt>
             <Switch value={subEnglish} onValueChange={(v) => set({ subEnglish: v })} trackColor={{ true: th.blue, false: th.line }} thumbColor="#fff" />
           </View>

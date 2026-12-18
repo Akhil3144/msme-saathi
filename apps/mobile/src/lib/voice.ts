@@ -50,7 +50,7 @@ export function useVoice(onNotice: (msg: string) => void) {
     try {
       await ensureSession();
       const lang = get().lang;
-      const r = await uploadMultipart<{ text: string; text_hi?: string | null; text_en?: string | null }>(`/v1/stt?lang=${lang}`, { uri, name: "speech.m4a", type: "audio/m4a" }, {}, undefined, 25_000);
+      const r = await uploadMultipart<{ text: string; spoken_lang?: "hi" | "en"; text_hi?: string | null; text_en?: string | null }>(`/v1/stt?lang=${lang}`, { uri, name: "speech.m4a", type: "audio/m4a" }, {}, undefined, 25_000);
       const text = (r.text || "").trim();
       if (!text) {
         setState("idle");
@@ -58,7 +58,7 @@ export function useVoice(onNotice: (msg: string) => void) {
         return;
       }
       setState("sending");
-      await send(text, "voice", { q_hi: r.text_hi || undefined, q_en: r.text_en || undefined });
+      await send(text, "voice", { q_hi: r.text_hi || undefined, q_en: r.text_en || undefined, spoken_lang: r.spoken_lang });
     } catch (e) {
       warn();
       if (e instanceof ApiError && e.code === "stt_unavailable") onNotice(t(C.voiceUnavailable));

@@ -9,7 +9,7 @@ import { kbFromJson } from "@saathi/shared";
 const KB = kbFromJson();
 import { C } from "@/lib/copy";
 import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
-import { updateMsg, useLang, type Msg } from "@/lib/store";
+import { MsgLang, updateMsg, useLang, type Msg } from "@/lib/store";
 import { R, useTheme } from "@/lib/theme";
 
 function Dots() {
@@ -150,7 +150,17 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
     );
   }
 
-  // bot / counsellor
+  // bot / counsellor: rendered in the question's language, the other language below
+  return (
+    <MsgLang.Provider value={msg.lang ?? null}>
+      <BotBubble msg={msg} />
+    </MsgLang.Provider>
+  );
+});
+
+function BotBubble({ msg }: { msg: Msg }) {
+  const th = useTheme();
+  const lang = useLang();
   const isC = msg.role === "counsellor";
   const cards = msg.cards || [];
   return (
@@ -166,11 +176,16 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
         ) : null}
         {msg.rating ? <Rating msg={msg} /> : null}
         {msg.text ? <Reveal text={msg.text} on={msg.reveal} id={msg.id} /> : null}
+        {msg.alt ? (
+          <Txt size={12} color={th.ink3} style={{ marginTop: 2 }}>
+            {msg.alt}
+          </Txt>
+        ) : null}
         {cards.map((c, i) =>
           c.type === "grounded" ? (
             <View key={i}>
               <Reveal text={c.text} on={msg.reveal} id={msg.id} />
-              {c.alt && c.lang === "hi" ? <Sub b={{ en: c.alt, hi: "" }} /> : c.verbatim && c.lang === "hi" ? <Sub b={{ en: c.sources.map((s) => KB[s.id]?.text.en).filter(Boolean).join(" "), hi: "" }} /> : null}
+              {c.alt ? <Sub b={c.lang === "hi" ? { hi: c.text, en: c.alt } : { en: c.text, hi: c.alt }} /> : c.verbatim ? <Sub b={{ hi: c.sources.map((s) => KB[s.id]?.text.hi).filter(Boolean).join(" "), en: c.sources.map((s) => KB[s.id]?.text.en).filter(Boolean).join(" ") }} /> : null}
             </View>
           ) : (
             <View key={i} style={i ? { marginTop: 10 } : undefined}>
@@ -194,4 +209,4 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
       </View>
     </View>
   );
-});
+}
