@@ -32,6 +32,10 @@ Plain HTTP is allowed only for private LAN hosts; public servers must be HTTPS. 
 
 ## 4. Change the server URL on the phone
 Long-press the orb logo → Demo tools → Server URL → *Save & test*. Toggle *Allow LAN HTTP* for a laptop server.
+
+**HTTPS from anywhere (no LAN needed):** run `npm run api`, then `npm run tunnel` in a second terminal (needs `brew install cloudflared`).
+Copy the `https://….trycloudflare.com` URL it prints and paste it as the Server URL → *Save & test* (no LAN HTTP toggle needed).
+The URL changes on every run; it is a free quick tunnel with no account and no key.
 Demo tools also load the Meena/Rohit personas, reset the phone and send the panel test prompts.
 
 ## Tests
